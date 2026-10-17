@@ -15,57 +15,6 @@ vim.schedule(function()
   vim.opt.clipboard = "unnamedplus"
 end)
 
--- Unified transparency handling for all gutter-related highlight groups.
--- We include sign column, line numbers, fold column, window separators, and diagnostic/git signs.
-local function make_gutters_transparent()
-  local function clear_bg(group)
-    local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = group })
-    if ok then
-      hl.bg = "NONE"
-      -- If the group is a link we need to break it by setting attributes explicitly.
-      hl.link = nil
-      vim.api.nvim_set_hl(0, group, hl)
-    end
-  end
-
-  -- Explicit groups we always want transparent.
-  local explicit = {
-    "SignColumn",
-    "LineNr",
-    "CursorLineNr",
-    "FoldColumn",
-    "StatusColumn", -- if provided by plugins (statuscol etc.)
-    "WinSeparator",
-    "EndOfBuffer",
-    "StatusLine",
-    "StatusLineNC",
-  }
-  for _, g in ipairs(explicit) do
-    clear_bg(g)
-  end
-
-  -- Known dynamic sign/gutter groups — avoids scanning all 1000+ highlight groups.
-  local dynamic = {
-    "GitSignsAdd", "GitSignsChange", "GitSignsDelete",
-    "GitSignsChangedelete", "GitSignsTopdelete", "GitSignsUntracked",
-    "GitSignsAddNr", "GitSignsChangeNr", "GitSignsDeleteNr",
-    "GitSignsAddLn", "GitSignsChangeLn", "GitSignsDeleteLn",
-    "GitSignsStagedAdd", "GitSignsStagedChange", "GitSignsStagedDelete",
-    "DiagnosticSignError", "DiagnosticSignWarn", "DiagnosticSignInfo", "DiagnosticSignHint", "DiagnosticSignOk",
-    "SnacksDashboardIcon", "SnacksIndentScope",
-  }
-  for _, g in ipairs(dynamic) do
-    clear_bg(g)
-  end
-end
-
-vim.api.nvim_create_autocmd({ "ColorScheme", "VimEnter" }, {
-  group = vim.api.nvim_create_augroup("transparent-gutters", { clear = true }),
-  callback = function()
-    make_gutters_transparent()
-  end,
-})
-
 -- Enable break indent
 vim.opt.breakindent = true
 
@@ -377,7 +326,7 @@ require("lazy").setup({
       preview = {
         win_config = {
           border = { "", "", "", "", "", "", "", "" }, -- No border
-          winblend = 10, -- Transparency
+          winblend = 0, -- Use the theme background
           maxheight = 20, -- Maximum height of the preview window
           maxwidth = 80, -- Maximum width of the preview window
         },
@@ -421,12 +370,6 @@ require("lazy").setup({
   { "wakatime/vim-wakatime", lazy = false },
 
   {
-    "folke/todo-comments.nvim",
-    event = "VimEnter",
-    dependencies = { "nvim-lua/plenary.nvim" },
-    opts = { signs = true },
-  },
-  {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
     build = ":TSUpdate",
@@ -461,6 +404,13 @@ require("lazy").setup({
       vim.keymap.set({ "x", "o" }, "if", function() select.select_textobject("@function.inner", "textobjects") end)
       vim.keymap.set({ "x", "o" }, "ac", function() select.select_textobject("@class.outer", "textobjects") end)
       vim.keymap.set({ "x", "o" }, "ic", function() select.select_textobject("@class.inner", "textobjects") end)
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "json",
+        callback = function(event)
+          vim.keymap.set({ "x", "o" }, "ap", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf })
+          vim.keymap.set({ "x", "o" }, "eo", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf })
+        end,
+      })
     end,
   },
 }, {
@@ -518,29 +468,6 @@ end, { desc = "Toggle diagnostic virtual_lines" })
 
 require("ui.statusline")
 require("ui.glanceClaudePlan")
-vim.api.nvim_create_autocmd("ColorScheme", {
-  pattern = "*",
-  callback = function()
-    vim.cmd([[
-      highlight StatusLine guibg=NONE ctermbg=NONE
-      highlight StatusLineNC guibg=NONE ctermbg=NONE
-      highlight DiagnosticUnderlineError guisp=#994444 gui=undercurl cterm=underline
-      highlight DiagnosticUnderlineWarn guisp=Orange gui=undercurl cterm=underline
-      highlight DiagnosticUnderlineInfo guisp=Blue gui=undercurl cterm=underline
-      highlight DiagnosticUnderlineHint guisp=Grey gui=undercurl cterm=underline
-      highlight DiagnosticUnnecessary guisp=#994444 gui=undercurl cterm=underline
-    ]])
-  end,
-})
-
-vim.cmd([[
-  highlight DiagnosticUnderlineError guisp=#994444 gui=undercurl cterm=underline
-  highlight DiagnosticUnderlineWarn guisp=Orange gui=undercurl cterm=underline
-  highlight DiagnosticUnderlineInfo guisp=Blue gui=undercurl cterm=underline
-  highlight DiagnosticUnderlineHint guisp=Grey gui=undercurl cterm=underline
-  highlight DiagnosticUnnecessary guisp=#994444 gui=undercurl cterm=underline
-]])
-
 vim.diagnostic.config({
   signs = {
     text = {
@@ -599,9 +526,12 @@ vim.api.nvim_create_autocmd("InsertLeave", {
   end,
 })
 
-vim.api.nvim_set_hl(0, "DiagnosticLineError", { bg = "#2d1520" })
-vim.api.nvim_set_hl(0, "DiagnosticLineWarn", { bg = "#2d2520" })
-vim.api.nvim_set_hl(0, "DiagnosticSignError", { fg = "#eb6f92", bg = "NONE" })
-vim.api.nvim_set_hl(0, "DiagnosticSignWarn", { fg = "#f6c177", bg = "NONE" })
-vim.api.nvim_set_hl(0, "DiagnosticSignInfo", { fg = "#9ccfd8", bg = "NONE" })
-vim.api.nvim_set_hl(0, "DiagnosticSignHint", { fg = "#c4a7e7", bg = "NONE" })
+local function setup_diagnostic_line_highlights()
+  vim.api.nvim_set_hl(0, "DiagnosticLineError", { link = "DiagnosticVirtualTextError", default = true })
+  vim.api.nvim_set_hl(0, "DiagnosticLineWarn", { link = "DiagnosticVirtualTextWarn", default = true })
+end
+setup_diagnostic_line_highlights()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("diagnostic_line_colors", { clear = true }),
+  callback = setup_diagnostic_line_highlights,
+})

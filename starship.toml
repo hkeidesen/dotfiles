@@ -69,7 +69,7 @@ format = "[( $tag )]($style)"
 [git_status]
 style = "fg:red"
 conflicted = "!"
-untracked = "?"
+untracked = ""
 stashed = "S"
 staged = "+"
 modified = "*"

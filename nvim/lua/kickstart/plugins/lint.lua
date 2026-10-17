@@ -5,6 +5,7 @@ return {
     config = function()
       local lint = require("lint")
       local parser = require("lint.parser")
+      local golangci = require("custom.golangci")
 
       -- --- markdownlint-cli2 (custom linter) ---
       -- Requires: npm i -g markdownlint-cli2
@@ -57,16 +58,41 @@ return {
         })
       end
 
-      lint.linters.golangcilint = vim.tbl_deep_extend("force", lint.linters.golangcilint or {}, {
-        ignore_exitcode = true,
-        args = {
-          "run",
-          "--out-format", "json",
-          "--fast",
-          "--concurrency", "1",
-          "--timeout", "30s",
-        },
-      })
+      -- Builds on the builtin's args, which track golangci-lint's v1/v2 flag changes. A project
+      -- config decides which linters run; without one, stick to the fast ones to keep saves cheap.
+      lint.linters.golangcilint = function()
+        local builtin = require("lint.linters.golangcilint")
+        local args = vim.list_extend({}, builtin.args or {})
+        local conf = golangci.find_config(vim.fn.expand("%:p:h"))
+        if conf then
+          table.insert(args, 2, "--config")
+          table.insert(args, 3, conf)
+        else
+          table.insert(args, 2, "--fast-only")
+        end
+        table.insert(args, 2, "--concurrency=1")
+        table.insert(args, 2, "--timeout=30s")
+        return vim.tbl_extend("force", builtin, {
+          args = args,
+          ignore_exitcode = true,
+        })
+      end
+
+      -- Revive is a personal extra. In a project with its own golangci config it only runs when
+      -- the project has opted into revive as well.
+      local function linters_for(ft)
+        local names = lint.linters_by_ft[ft] or {}
+        local dir = vim.fn.expand("%:p:h")
+        if ft ~= "go" or not golangci.find_config(dir) then
+          return names
+        end
+        if vim.fs.find({ "revive.toml", ".revive.toml" }, { path = dir, upward = true })[1] then
+          return names
+        end
+        return vim.tbl_filter(function(name)
+          return name ~= "revive"
+        end, names)
+      end
 
       -- Heavyweight linters that should only run on save.
       local save_only = { golangcilint = true, revive = true }
@@ -82,7 +108,7 @@ return {
         group = aug,
         callback = function()
           local ft = vim.bo.filetype
-          local names = lint.linters_by_ft[ft] or {}
+          local names = linters_for(ft)
 
           -- Run lightweight linters immediately.
           local light = {}
@@ -123,7 +149,7 @@ return {
       -- Lightweight linters also run on InsertLeave / BufEnter.
       local function try_lint_lightweight()
         local ft = vim.bo.filetype
-        local names = lint.linters_by_ft[ft] or {}
+        local names = linters_for(ft)
         local light = {}
         for _, name in ipairs(names) do
           if not save_only[name] then

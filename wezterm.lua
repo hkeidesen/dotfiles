@@ -3,27 +3,49 @@ local wezterm = require("wezterm")
 local config = wezterm.config_builder()
 
 -- Font config
+config.font_dirs = { wezterm.home_dir .. "/Library/Fonts" }
 config.font = wezterm.font("Hack Nerd Font Mono")
 config.font = wezterm.font_with_fallback({
   "Hack Nerd Font Mono",
   "Symbols Nerd Font",
+  { family = "Statusline Bar", scale = 1.1 },
   "Apple Color Emoji",
 })
-config.color_scheme = "Ayu Mirage"
--- config.color_scheme = "rose-pine"
--- config.color_scheme = 'Horizon Dark (base16)'
+-- Entryway UI palette, adapted from techbase.nvim's WezTerm template.
+config.color_schemes = {
+  Entryway = {
+    foreground = "#E0E6F0",
+    background = "#24282d",
+    cursor_bg = "#ed333b",
+    cursor_border = "#ed333b",
+    cursor_fg = "#24282d",
+    selection_bg = "#2E4B6C",
+    selection_fg = "#E0E6F0",
+    split = "#292c31",
+    ansi = {
+      "#24282d", "#F71735", "#74BAA8", "#E9B872",
+      "#A9B9EF", "#BCB6EC", "#8FB8D8", "#E0E6F0",
+    },
+    brights = {
+      "#676C92", "#FFC0C5", "#0EC256", "#FFA630",
+      "#6A8BE3", "#D6DDEA", "#74BAA8", "#d9e0ed",
+    },
+  },
+}
+config.color_scheme = "Entryway"
 config.font_size = 14.0
 config.line_height = 1.5
 config.cell_width = 1.2
-config.window_background_opacity = 0.85
-config.macos_window_background_blur = 20
+config.window_background_opacity = 1.0
+config.macos_window_background_blur = 0
 
 config.window_decorations = "RESIZE"
 config.enable_tab_bar = false
 config.window_padding = {
-  left = "1cell",
-  right = "0cell",
-  top = "0cell",
+  left = 0,
+  right = 0,
+  top = 0,
+  bottom = 0,
 }
 config.native_macos_fullscreen_mode = true
 

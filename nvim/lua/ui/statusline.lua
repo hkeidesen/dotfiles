@@ -19,16 +19,34 @@ local icons = tools.ui.icons
 -- HL + ICON setup
 -- ───────────────────────────────────────────────────────────
 
--- Mode pill highlights (need custom bg colors — everything else uses standard groups)
-local function setup_mode_highlights()
-  vim.api.nvim_set_hl(0, "StatuslineModeNormal",  { fg = "#1a1b26", bg = "#7aa2f7", bold = true, force = true })
-  vim.api.nvim_set_hl(0, "StatuslineModeInsert",  { fg = "#1a1b26", bg = "#9ece6a", bold = true, force = true })
-  vim.api.nvim_set_hl(0, "StatuslineModeVisual",  { fg = "#1a1b26", bg = "#bb9af7", bold = true, force = true })
-  vim.api.nvim_set_hl(0, "StatuslineModeReplace", { fg = "#1a1b26", bg = "#f7768e", bold = true, force = true })
-  vim.api.nvim_set_hl(0, "StatuslineModeCommand", { fg = "#1a1b26", bg = "#e0af68", bold = true, force = true })
-  vim.api.nvim_set_hl(0, "StatuslineModeTerminal",{ fg = "#1a1b26", bg = "#7dcfff", bold = true, force = true })
+-- Derive custom highlights from the active colorscheme.
+local function setup_highlights()
+  local function hl(name)
+    return api.nvim_get_hl(0, { name = name, link = false })
+  end
+  local normal = hl("Normal")
+  local statusline = hl("StatusLine")
+  local modes = {
+    Normal = "Function",
+    Insert = "String",
+    Visual = "Statement",
+    Replace = "DiagnosticError",
+    Command = "DiagnosticWarn",
+    Terminal = "DiagnosticInfo",
+  }
+  for mode, source in pairs(modes) do
+    api.nvim_set_hl(0, "StatuslineMode" .. mode, {
+      fg = normal.bg or statusline.bg,
+      bg = hl(source).fg or normal.fg,
+      bold = true,
+    })
+  end
+  api.nvim_set_hl(0, "StatuslineScrollbar", {
+    fg = hl("Function").fg or normal.fg,
+    bg = hl("CursorLine").bg or statusline.bg or normal.bg,
+  })
 end
-setup_mode_highlights()
+setup_highlights()
 
 -- Add a command to reload the entire Neovim configuration
 vim.api.nvim_create_user_command("Reload", function()
@@ -91,7 +109,7 @@ local MODE_MAP = {
 }
 
 local HL = {
-  branch = { "DiagnosticOk", icons.branch },
+  branch = { "Function", icons.branch },
   file = { "NonText", icons.node },
   fileinfo = { "Function", icons.document },
   nomodifiable = { "DiagnosticWarn", icons.bullet },
@@ -116,6 +134,7 @@ local ORDER = {
   "mod",
   "ro",
   "sep",
+  "git",
   "diag",
   "fileinfo",
   "pad",
@@ -124,7 +143,11 @@ local ORDER = {
 }
 
 local PAD, SEP = " ", "%="
-local SBAR = { "▔", "🮂", "🬂", "🮃", "▀", "▄", "▃", "🬭", "▂", "▁" }
+-- Statusline Bar provides one rectangle translated through 32 positions.
+local SBAR = {}
+for i = 0, 31 do
+  SBAR[i + 1] = fn.nr2char(0x100000 + i)
+end
 
 -- ───────────────────────────────────────────────────────────
 -- diagnostic / LSP caches (avoid recomputing on every render)
@@ -301,6 +324,24 @@ local function path_widget(root, fname)
   return repo_info .. ICON.file .. " " .. dir_path .. path
 end
 
+-- The installed Gitsigns API only exposes unstaged hunks publicly.
+-- Reuse its cached display hunks so rendering never launches Git processes.
+local function git_widget()
+  local cache = package.loaded["gitsigns.cache"]
+  local entry = cache and cache.cache[api.nvim_get_current_buf()]
+  if not entry or not entry.hunks then
+    return ""
+  end
+  local unstaged = #entry.hunks
+  local staged = entry.hunks_staged and #entry.hunks_staged
+  local parts = {}
+  if staged then
+    parts[#parts + 1] = tools.hl_str(staged > 0 and "GitSignsAdd" or "StatusLine", "staged:" .. staged)
+  end
+  parts[#parts + 1] = tools.hl_str(unstaged > 0 and "GitSignsChange" or "StatusLine", "unstaged:" .. unstaged)
+  return table.concat(parts, " ")
+end
+
 local function diagnostics_widget()
   local bufnr = api.nvim_get_current_buf()
   if not lsp_diag_available[bufnr] then
@@ -312,10 +353,10 @@ local function diagnostics_widget()
   local warn = string.format("%-3d", counts.warn)
   return string.format(
     "%s %s %s %s",
-    ICON.error,
-    tools.hl_str("DiagnosticError", err),
-    ICON.warn,
-    tools.hl_str("DiagnosticWarn", warn)
+    tools.hl_str(counts.err > 0 and "DiagnosticError" or "StatusLine", icons.error),
+    tools.hl_str(counts.err > 0 and "DiagnosticError" or "StatusLine", err),
+    tools.hl_str(counts.warn > 0 and "DiagnosticWarn" or "StatusLine", icons.warning),
+    tools.hl_str(counts.warn > 0 and "DiagnosticWarn" or "StatusLine", warn)
   )
 end
 
@@ -386,9 +427,8 @@ local function scrollbar_widget()
   end
   local cur = api.nvim_win_get_cursor(0)[1]
   local total = api.nvim_buf_line_count(0)
-  local idx = math.floor((cur - 1) / math.max(total, 1) * #SBAR) + 1
-  idx = math.min(math.max(idx, 1), #SBAR)
-  return tools.hl_str("Substitute", SBAR[idx]:rep(2))
+  local idx = math.floor((cur - 1) / math.max(total - 1, 1) * (#SBAR - 1) + 0.5) + 1
+  return tools.hl_str("StatuslineScrollbar", SBAR[idx]:rep(2))
 end
 
 -- ───────────────────────────────────────────────────────────
@@ -422,6 +462,7 @@ function M.render()
       or ICON.nomodifiable,
     ro = get_opt("readonly", { buf = buf }) and ICON.readonly or "",
     sep = SEP,
+    git = git_widget(),
     diag = diagnostics_widget(),
     fileinfo = fileinfo_widget(),
     scrollbar = scrollbar_widget(),
@@ -437,7 +478,7 @@ vim.o.statusline = "%!v:lua.require('ui.statusline').render()"
 local aug = api.nvim_create_augroup("StatuslineGit", { clear = true })
 api.nvim_create_autocmd("User", {
   group = aug,
-  pattern = "GitsignsStatusUpdated",
+  pattern = "GitSignsUpdate",
   callback = function()
     vim.cmd("redrawstatus")
   end,
@@ -456,11 +497,11 @@ api.nvim_create_autocmd("DirChanged", {
   end,
 })
 
--- Refresh mode pill highlights when colorscheme changes
+-- Refresh custom highlights when colorscheme changes
 api.nvim_create_autocmd("ColorScheme", {
   group = aug,
   callback = function()
-    setup_mode_highlights()
+    setup_highlights()
     vim.cmd("redrawstatus")
   end,
 })

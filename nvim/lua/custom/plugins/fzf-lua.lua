@@ -73,6 +73,35 @@ return {
         build_rg_excludes(),
       }, " ")
 
+      -- Literal-search variant. `--fixed-strings` tells rg to treat the query
+      -- as plain text, so `TODO(6)` finds TODO(6) instead of being parsed as a
+      -- regex capture group. The trailing `--` matters: it is what fzf-lua's
+      -- `rg_insert_args` looks for when splicing in `--iglob` args, so globs
+      -- land before it and the pattern stays last —
+      --   rg <opts> --fixed-strings --iglob '*.go' -- 'TODO(6)'
+      -- which keeps the ` -- <glob>` query syntax working in literal mode.
+      local RG_OPTS_FIXED = RG_OPTS .. " --fixed-strings --"
+
+      -- alt-l flips literal/regex in place. `resume = true` restores the typed
+      -- query, so the toggle is non-destructive. Same shape as fzf-lua's own
+      -- toggle_ignore/toggle_hidden (actions.lua `toggle_opt`).
+      local function toggle_literal(_, opts)
+        local o = vim.tbl_deep_extend("keep", { resume = true }, opts.__call_opts or {})
+        o.fixed_strings = not opts.fixed_strings
+        o.rg_opts = o.fixed_strings and RG_OPTS_FIXED or RG_OPTS
+        o.prompt = o.fixed_strings and "Grep (literal)> " or "Grep> "
+        opts.__call_fn(o)
+      end
+
+      local grep_actions = {
+        ["alt-l"] = {
+          fn = toggle_literal,
+          header = function(o)
+            return o.fixed_strings and "Regex Search" or "Literal Search"
+          end,
+        },
+      }
+
       -- Quickfix keymaps - LazyVim style
       config.defaults.keymap.fzf["ctrl-q"] = "select-all+accept"
       config.defaults.keymap.fzf["ctrl-u"] = "half-page-up"
@@ -91,6 +120,7 @@ return {
       local last_grep_pattern = nil
       local last_grep_cwd = nil
       local last_grep_entries = nil
+      local last_grep_fixed = nil
 
       -- Default file-open: open the file, then re-assert the matched
       -- line/col and `zvzz` to open folds + recenter. Re-asserting on the
@@ -128,6 +158,7 @@ return {
         end
         last_grep_cwd = opts.cwd
         last_grep_entries = vim.fn.getqflist()
+        last_grep_fixed = opts.fixed_strings or nil
         vim.cmd("Trouble qflist open")
       end
 
@@ -149,6 +180,9 @@ return {
           -- zsh's `nomatch` (and `!` history expansion) trip on the rg globs.
           local args = { "rg", "--vimgrep" }
           vim.list_extend(args, RG_OPTS_LIST)
+          -- Match the mode the qflist was captured in, or a literal pattern
+          -- re-greps as a regex and every entry goes stale on save.
+          if last_grep_fixed then table.insert(args, "--fixed-strings") end
           table.insert(args, "--")
           table.insert(args, last_grep_pattern)
 
@@ -275,6 +309,7 @@ return {
         grep = {
           prompt = "Grep> ",
           rg_opts = RG_OPTS,
+          actions = grep_actions,
           rg_glob = true,
           glob_flag = "--iglob",
           glob_separator = "%s%-%-",
@@ -345,7 +380,13 @@ return {
       map("n", "<leader>f/", fzf.blines, { desc = "Find in buffer" })
 
       -- Grep
-      map("n", "<leader>fg", fzf.live_grep, { desc = "Grep" })
+      map("n", "<leader>fg", function()
+        fzf.live_grep({
+          fixed_strings = true,
+          rg_opts = opts.grep.rg_opts .. " --fixed-strings --",
+          prompt = "Grep (literal)> ",
+        })
+      end, { desc = "Grep (literal; Alt-L toggles regex)" })
       map("n", "<leader>fw", fzf.grep_cword, { desc = "Grep word" })
       map("v", "<leader>fw", fzf.grep_visual, { desc = "Grep selection" })
       map("n", "<leader>sr", fzf.resume, { desc = "Resume search" })

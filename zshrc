@@ -129,6 +129,7 @@ export PATH="$PNPM_HOME/bin:$PATH"
 [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
 
 command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
+command -v direnv >/dev/null 2>&1 && eval "$(direnv hook zsh)"
 
 { [ -f "$HOME/.config/broot/launcher/zsh/br" ] && source "$HOME/.config/broot/launcher/zsh/br" } || \
   { [ -f "$HOME/.config/broot/launcher/bash/br" ] && source "$HOME/.config/broot/launcher/bash/br" }
@@ -145,6 +146,24 @@ setopt HIST_IGNORE_SPACE
 setopt HIST_EXPIRE_DUPS_FIRST
 setopt INC_APPEND_HISTORY
 setopt SHARE_HISTORY
+
+# Keep likely credentials out of history, including commands pasted without a
+# leading space. Prefix any one-off command with a space as a manual escape
+# hatch (HIST_IGNORE_SPACE above).
+_history_has_sensitive_data() {
+  local command=${(L)1}
+  case $command in
+    *token*|*password*|*passwd*|*secret*|*api_key*|*api-key*|*authorization*|*bearer*|*ghp_*|*github_pat_*|*sk-*)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+zshaddhistory() {
+  _history_has_sensitive_data "$1" && return 1
+  return 0
+}
 
 # ------------------------------------------------------------------------------
 # 8) Shell behavior
@@ -170,18 +189,30 @@ bindkey '^[[A' up-line-or-history
 bindkey '^[[B' down-line-or-history
 _accept_or_complete() {
   if [[ -n "$POSTDISPLAY" ]]; then
-    zle autosuggest-accept
+    zle forward-word
   else
     zle expand-or-complete
   fi
 }
 zle -N _accept_or_complete
 bindkey '\t' _accept_or_complete
+bindkey '^@' autosuggest-accept
 
 # ------------------------------------------------------------------------------
 # 11) Atuin (Ctrl+R session-scoped; ↑ host-scoped — see ~/.config/atuin/config.toml)
 # ------------------------------------------------------------------------------
-command -v atuin >/dev/null 2>&1 && eval "$(atuin init zsh)"
+if command -v atuin >/dev/null 2>&1; then
+  eval "$(atuin init zsh)"
+
+  # Atuin records commands independently in its SQLite database. Replace its
+  # pre-execution hook so rejected shell-history commands never reach Atuin.
+  add-zsh-hook -d preexec _atuin_preexec
+  _atuin_preexec_filtered() {
+    _history_has_sensitive_data "$1" || _atuin_preexec "$1"
+  }
+  add-zsh-hook preexec _atuin_preexec_filtered
+  add-zsh-hook -d zshaddhistory _atuin_zshaddhistory
+fi
 
 # ------------------------------------------------------------------------------
 # 12) Aliases
@@ -210,9 +241,12 @@ alias ctop='docker run --rm -ti -v /var/run/docker.sock:/var/run/docker.sock qua
 
 # Misc
 alias restart-wm="$HOME/restart-wm.sh"
+alias prs='gh pr status'
 
 # Persistent remote shells (attach existing tmux session, else create it)
 alias hl='ssh -t homelab "tmux new -A -s main"'
+alias dd2='ssh -t datadragon2 "tmux new -A -s main"'
+alias dd2s='ssh datadragon2'
 
 alias timeout="gtimeout"
 
@@ -267,4 +301,3 @@ _auto_track_dotfiles() {
 # zprof
 
 source /Users/hans-kristian.norum/.config/broot/launcher/bash/br
-

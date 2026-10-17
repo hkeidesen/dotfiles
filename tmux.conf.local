@@ -28,24 +28,24 @@ tmux_conf_24b_colour=auto
 # Theming on
 tmux_conf_theme=enabled
 
-# Palette
-tmux_conf_theme_colour_1="#080808"
-tmux_conf_theme_colour_2="#303030"
-tmux_conf_theme_colour_3="#8a8a8a"
-tmux_conf_theme_colour_4="#00afff"
-tmux_conf_theme_colour_5="#ffff00"
-tmux_conf_theme_colour_6="#080808"
-tmux_conf_theme_colour_7="#e4e4e4"
-tmux_conf_theme_colour_8="#080808"
-tmux_conf_theme_colour_9="#ffff00"
-tmux_conf_theme_colour_10="#ff00af"
-tmux_conf_theme_colour_11="#5fff00"
-tmux_conf_theme_colour_12="#8a8a8a"
-tmux_conf_theme_colour_13="#e4e4e4"
-tmux_conf_theme_colour_14="#080808"
-tmux_conf_theme_colour_15="#080808"
-tmux_conf_theme_colour_16="#d70000"
-tmux_conf_theme_colour_17="#e4e4e4"
+# Entryway palette (techbase.nvim)
+tmux_conf_theme_colour_1="#24282d"
+tmux_conf_theme_colour_2="#474B65"
+tmux_conf_theme_colour_3="#676C92"
+tmux_conf_theme_colour_4="#6A8BE3"
+tmux_conf_theme_colour_5="#E9B872"
+tmux_conf_theme_colour_6="#24282d"
+tmux_conf_theme_colour_7="#24282d"
+tmux_conf_theme_colour_8="#24282d"
+tmux_conf_theme_colour_9="#E9B872"
+tmux_conf_theme_colour_10="#8FB8D8"
+tmux_conf_theme_colour_11="#74BAA8"
+tmux_conf_theme_colour_12="#676C92"
+tmux_conf_theme_colour_13="#E0E6F0"
+tmux_conf_theme_colour_14="#24282d"
+tmux_conf_theme_colour_15="#24282d"
+tmux_conf_theme_colour_16="#3A1A21"
+tmux_conf_theme_colour_17="#E0E6F0"
 
 # Window style
 tmux_conf_theme_window_fg="default"
@@ -162,9 +162,9 @@ tmux_conf_theme_clock_style="24"
 # trackpads turns a stray click-drag into pbcopy "" and wipes the clipboard.
 # Explicit `y` in copy-mode-vi still copies to the OS clipboard via tmux-yank.
 tmux_conf_copy_to_os_clipboard=false
-# Copy-mode selection bg — decoupled from colour_5 so the message bar can
-# stay full yellow while selection uses a dimmer amber that's easier on eyes.
-tmux_conf_theme_mode_bg="#806b00"
+# Match Entryway's Visual selection while keeping the message accent.
+tmux_conf_theme_mode_fg="$tmux_conf_theme_colour_17"
+tmux_conf_theme_mode_bg="#2E4B6C"
 tmux_conf_theme_message_bg="$tmux_conf_theme_colour_5"
 
 # URL scan
@@ -188,6 +188,23 @@ set -g @plugin 'tmux-plugins/tmux-cpu'        # CPU meter
 set -g @plugin 'tmux-plugins/tmux-resurrect'  # save/restore sessions
 set -g @plugin 'tmux-plugins/tmux-continuum'  # autosave
 set -g @plugin 'niksingh710/minimal-tmux-status'  # minimal status line
+set -g @minimal-tmux-bg "#6A8BE3"
+set -g @minimal-tmux-fg "#24282d"
+
+# Per-host identity: this file is shared by the Mac, macdragon and datadragon2,
+# so each host gets its own accent colour and a name label at the far left of
+# the status bar. The label inverts to the accent colour while prefix is held.
+%if "#{==:#{host_short},macdragon}"
+set -g @minimal-tmux-bg "#E9B872"
+set -g @minimal-tmux-indicator-str "  macdragon  "
+%elif "#{==:#{host_short},datadragon2}"
+set -g @minimal-tmux-bg "#E06C75"
+set -g @minimal-tmux-indicator-str "  datadragon2  "
+%elif "#{==:#{host_short},AM-G5VJ92XR73}"
+set -g @minimal-tmux-indicator-str "  mac  "
+%else
+set -g @minimal-tmux-indicator-str "  #{host_short}  "
+%endif
 
 bind o if-shell '[ "#{window_zoomed_flag}" = "1" ]' 'last-pane; resize-pane -Z' 'last-pane'
 
@@ -197,7 +214,7 @@ bind o if-shell '[ "#{window_zoomed_flag}" = "1" ]' 'last-pane; resize-pane -Z' 
 #   sessions:    name  N windows  attached
 #   windows:    N  name  ● (active in session)  zoomed/bell tags
 unbind W
-bind W choose-tree -Zw -F '#{?pane_format,#[fg=#8a8a8a]  #[default]#{pane_current_command} #[fg=#8a8a8a]"#{pane_title}",#{?window_format,#[fg=#8a8a8a]  #[fg=#00afff,bold]#{window_index}#[nobold]  #[default]#{window_name}#{?window_active, #[fg=#5fff00]●,}#{?window_zoomed_flag, #[fg=#8a8a8a] zoomed,}#{?window_bell_flag, #[fg=#ffff00] bell,},#[fg=#5fff00,bold]  #{session_name}#[nobold,fg=#8a8a8a]  #{session_windows} windows#{?session_attached, #[fg=#00afff]  attached,}}'
+bind W choose-tree -Zw -F '#{?pane_format,#[fg=#676C92]  #[default]#{pane_current_command} #[fg=#676C92]"#{pane_title}",#{?window_format,#[fg=#676C92]  #[fg=#6A8BE3,bold]#{window_index}#[nobold]  #[default]#{window_name}#{?window_active, #[fg=#74BAA8]●,}#{?window_zoomed_flag, #[fg=#676C92] zoomed,}#{?window_bell_flag, #[fg=#E9B872] bell,},#[fg=#74BAA8,bold]  #{session_name}#[nobold,fg=#676C92]  #{session_windows} windows#{?session_attached, #[fg=#6A8BE3]  attached,}}'
 
 # -- plugin configuration --------------------------------------------------
 set -g @continuum-restore 'on'

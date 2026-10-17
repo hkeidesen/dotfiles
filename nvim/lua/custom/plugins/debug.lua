@@ -63,9 +63,16 @@ return {
     local dapui = require 'dapui'
 
     -- Breakpoint signs
-    vim.api.nvim_set_hl(0, 'DapBreakpoint', { fg = '#e51400' })
-    vim.api.nvim_set_hl(0, 'DapBreakpointCondition', { fg = '#e5a514' })
-    vim.api.nvim_set_hl(0, 'DapStopped', { fg = '#98c379', bg = '#2e4033' })
+    local function setup_dap_highlights()
+      vim.api.nvim_set_hl(0, 'DapBreakpoint', { link = 'DiagnosticError', default = true })
+      vim.api.nvim_set_hl(0, 'DapBreakpointCondition', { link = 'DiagnosticWarn', default = true })
+      vim.api.nvim_set_hl(0, 'DapStopped', { link = 'DiagnosticVirtualTextInfo', default = true })
+    end
+    setup_dap_highlights()
+    vim.api.nvim_create_autocmd('ColorScheme', {
+      group = vim.api.nvim_create_augroup('dap_theme_colors', { clear = true }),
+      callback = setup_dap_highlights,
+    })
     vim.fn.sign_define('DapBreakpoint', { text = '●', texthl = 'DapBreakpoint' })
     vim.fn.sign_define('DapBreakpointCondition', { text = '◆', texthl = 'DapBreakpointCondition' })
     vim.fn.sign_define('DapBreakpointRejected', { text = '○', texthl = 'DapBreakpoint' })

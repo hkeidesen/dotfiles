@@ -7,8 +7,8 @@ return {
       suggestion = {
         enabled = true,
         auto_trigger = true,
-        hide_during_completion = true, -- hide Copilot ghost text when blink menu is open
-        debounce = 75,
+        hide_during_completion = false, -- keep ghost text visible alongside the blink menu (<Tab> = Copilot, <C-y> = blink)
+        debounce = 15, -- plugin default; ask Copilot almost as soon as you stop typing
         keymap = {
           accept = "<Tab>",
           accept_word = "<C-l>", -- mirrors your old accept_line roughly
@@ -33,10 +33,12 @@ return {
         cpp = true,
         c = true,
         sh = true,
+        markdown = true, -- off by default in copilot.lua
+        yaml = true, -- off by default in copilot.lua
         -- sensitive filetypes explicitly off
         gitcommit = false,
         gitrebase = false,
-        ["."] = false, -- the catch-all default: off unless listed above
+        ["."] = false, -- not a catch-all: unlisted filetypes stay enabled
       },
     },
   },

@@ -41,28 +41,60 @@ return {
       -- is where we hook. The focus_id guard scopes us to hover popups
       -- only (not signature help, which shares the same preview function).
       local function prettify_swag_lines(lines)
-        local out, in_responses = {}, false
+        local out, group = {}, nil
         local function push(s)
-          if in_responses and not s:match("^%- ") then in_responses = false end
+          -- Any non-blank, non-list line closes the current group.
+          if group and s ~= "" and not s:match("^%- ") then group = nil end
           table.insert(out, s)
         end
-        local function ensure_responses_header()
-          if not in_responses then
+        local function ensure_group(name)
+          if group ~= name then
             table.insert(out, "")
-            table.insert(out, "**Responses:**")
-            in_responses = true
+            table.insert(out, "**" .. name .. ":**")
+            group = name
           end
         end
-        for _, line in ipairs(lines) do
-          local code, model = line:match("^@Success%s+(%S+)%s+{[^}]+}%s+(.+)$")
-          if not code then
-            code, model = line:match("^@Failure%s+(%S+)%s+{[^}]+}%s+(.+)$")
+        -- For @Success/@Failure both the {type} block and the model are
+        -- optional — `@Failure 401 "Unauthorized"` is valid swag — so match
+        -- loosely and pick the shape apart here.
+        local function response_item(code, rest)
+          rest = vim.trim(rest or ""):gsub("^{[^}]*}%s*", "")
+          local desc = rest:match('^"(.*)"$')
+          if desc then
+            return string.format("- `%s` — %s", code, desc)
           end
+          local model, d = rest:match('^(%S+)%s+"(.*)"$')
+          if model then
+            return string.format("- `%s` → `%s` — %s", code, model, d)
+          elseif rest ~= "" then
+            return string.format("- `%s` → `%s`", code, rest)
+          end
+          return string.format("- `%s`", code)
+        end
+        for _, line in ipairs(lines) do
+          local code, rest = line:match("^@Success%s+(%S+)%s*(.*)$")
+          if not code then
+            code, rest = line:match("^@Failure%s+(%S+)%s*(.*)$")
+          end
+          -- @Param name in type required "description"
+          local pname, pin, ptype, preq, pdesc =
+            line:match("^@Param%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s*(.*)$")
           if code then
-            ensure_responses_header()
-            table.insert(out, string.format("- `%s` → `%s`", code, vim.trim(model)))
+            ensure_group("Responses")
+            table.insert(out, response_item(code, rest))
+          elseif pname then
+            ensure_group("Params")
+            pdesc = vim.trim(pdesc)
+            pdesc = pdesc:match('^"(.*)"$') or pdesc
+            table.insert(out, string.format(
+              "- `%s` (%s, %s%s)%s",
+              pname,
+              pin,
+              ptype,
+              preq == "true" and ", required" or "",
+              pdesc ~= "" and (" — " .. pdesc) or ""
+            ))
           else
-            in_responses = false
             local summary = line:match("^@Summary%s+(.+)$")
             local produce = line:match("^@Produce%s+(.+)$")
             local accept  = line:match("^@Accept%s+(.+)$")

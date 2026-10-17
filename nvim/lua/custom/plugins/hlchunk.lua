@@ -10,13 +10,11 @@ return {
             vertical = "│",
           },
 
-          style = {
-            vim.fn.synIDattr(vim.fn.synIDtrans(vim.fn.hlID("Whitespace")), "fg", "gui"),
-          },
+          style = { { link = "Whitespace" } },
         },
         line_num = {
           enable = true,
-          style = "#806d9c",
+          style = { { link = "CursorLineNr" } },
         },
       })
     end,

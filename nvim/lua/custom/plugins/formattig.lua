@@ -1,3 +1,5 @@
+local golangci = require("custom.golangci")
+
 -- For JS-family files, prefer biome when the project has a biome.json,
 -- otherwise prettier. NEVER chain biome → prettier as a fallback list:
 -- if biome fails at runtime (e.g. nested-root config error, version
@@ -13,6 +15,16 @@ local function js_fmt(bufnr)
   })[1]
   if found then return { "biome" } end
   return { "prettier" }
+end
+
+-- Go: a project with a golangci config formats the way its config says (gofmt
+-- when it enables no formatters). goimports still runs first so missing imports
+-- get added; the project's formatters run after it and have the last word.
+-- Without a project config, use the personal gofumpt + golines style.
+local function go_fmt(bufnr)
+  local dir = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+  if golangci.find_config(dir) then return { "goimports", "golangci_lint_fmt" } end
+  return { "goimports", "gofumpt", "golines" }
 end
 
 local function eslint_fix(bufnr)
@@ -59,9 +71,11 @@ return {
       format_on_save = function(bufnr)
         eslint_fix(bufnr)
         if vim.bo[bufnr].filetype == "go" then
+          -- gopls has gofumpt on, so letting it format last would undo a project's own style.
+          local dir = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
           return {
             timeout_ms = 3000,
-            lsp_format = "last",
+            lsp_format = golangci.find_config(dir) and "never" or "last",
           }
         end
         if vim.bo[bufnr].filetype == "vue" or vim.bo[bufnr].filetype == "sql" then
@@ -95,7 +109,7 @@ return {
         -- Other languages
         lua = { "stylua" },
         python = { "ruff_fix", "ruff_organize_imports", "ruff_format" },
-        go = { "goimports", "gofumpt", "golines" },
+        go = go_fmt,
         yaml = { "prettier" },
         yml = { "prettier" },
         cs = { "csharpier" },
@@ -117,6 +131,13 @@ return {
               upward = true,
             })[1] ~= nil
           end,
+        },
+        golangci_lint_fmt = {
+          command = "golangci-lint",
+          args = function(_, ctx)
+            return { "fmt", "--stdin", "--config", golangci.find_config(ctx.dirname) }
+          end,
+          stdin = true,
         },
         golangci_lint_fix = {
           command = "golangci-lint",
