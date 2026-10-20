@@ -186,8 +186,10 @@ set -g @plugin 'tmux-plugins/tmux-yank'       # system clipboard integration
 set -g @plugin 'tmux-plugins/tmux-copycat'    # improved searching
 set -g @plugin 'tmux-plugins/tmux-cpu'        # CPU meter
 set -g @plugin 'tmux-plugins/tmux-resurrect'  # save/restore sessions
-set -g @plugin 'tmux-plugins/tmux-continuum'  # autosave
 set -g @plugin 'niksingh710/minimal-tmux-status'  # minimal status line
+# continuum must load after minimal-tmux-status: it autosaves via a hook in
+# status-right, which minimal-tmux-status overwrites
+set -g @plugin 'tmux-plugins/tmux-continuum'  # autosave
 set -g @minimal-tmux-bg "#6A8BE3"
 set -g @minimal-tmux-fg "#24282d"
 
