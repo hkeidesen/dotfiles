@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Upload the clipboard image to a remote host and print its path there.
+#
+# Remote apps (claude in a mosh session) can't read the Mac clipboard, and a
+# pasted local path points at nothing on the server. WezTerm's Ctrl+V calls this
+# for mosh panes and pastes the printed path instead (see wezterm.lua).
+#
+# Prints nothing and exits 1 when the clipboard holds no image, so the caller
+# falls back to a normal paste.
+set -euo pipefail
+
+host=$1
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+# Prefer a copied local image file (Finder) as-is; otherwise convert whatever
+# image data is on the clipboard (screenshot, browser, Paste) to PNG. A copied
+# non-image file yields nothing, since NSImage would render its icon.
+src=$(osascript -l JavaScript - "$tmpdir/clip.png" <<'EOF'
+ObjC.import('AppKit');
+function run(argv) {
+  const pb = $.NSPasteboard.generalPasteboard;
+  const url = pb.stringForType('public.file-url');
+  if (!url.isNil()) {
+    const u = $.NSURL.URLWithString(url);
+    if (u.isFileURL) return /\.(png|jpe?g|gif|webp)$/i.test(u.path.js) ? u.path.js : '';
+  }
+  const img = $.NSImage.alloc.initWithPasteboard(pb);
+  if (img.isNil()) return '';
+  const png = $.NSBitmapImageRep.imageRepWithData(img.TIFFRepresentation)
+    .representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $());
+  return png.writeToFileAtomically(argv[0], true) ? argv[0] : '';
+}
+EOF
+)
+[[ -n $src ]] || exit 1
+
+ext=$(printf '%s' "${src##*.}" | tr '[:upper:]' '[:lower:]')
+remote="/tmp/clip/$(date +%Y%m%d-%H%M%S)-$RANDOM.$ext"
+
+# WezTerm blocks while this runs: fresh connection (-S none) so a stale
+# ControlMaster can't stall it, and a hard 15s cap on the whole upload.
+perl -e 'alarm 15; exec @ARGV' \
+  ssh -S none -o BatchMode=yes -o ConnectTimeout=5 "$host" \
+  "mkdir -p /tmp/clip && cat > '$remote'" <"$src"
+
+printf '%s' "$remote"

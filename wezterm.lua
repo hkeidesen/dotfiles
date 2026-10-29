@@ -60,4 +60,38 @@ config.send_composed_key_when_right_alt_is_pressed = false -- sends Meta for tmu
 -- system-wide and gets stuck on if a pane is left in an echo-off state (dead sudo/ssh prompt).
 config.detect_password_input = false
 
+-- Ctrl+V (claude's image paste) in a mosh pane with an image on the clipboard:
+-- upload it to that host and paste its remote path, so claude there can attach
+-- it (it can't see the Mac clipboard or local paths). Otherwise Ctrl+V passes
+-- through untouched (vim, readline, local claude).
+local clip_image_to_remote = wezterm.home_dir .. "/dotfiles/scripts/clip-image-to-remote"
+
+local function mosh_host(pane)
+  local info = pane:get_foreground_process_info()
+  if not info or info.name ~= "mosh-client" or not info.argv[2] then
+    return nil
+  end
+  -- argv[2] is the original mosh command line: "-# [opts] HOST [-- CMD] |"
+  local cmdline = info.argv[2]:gsub(" |$", ""):gsub(" %-%- .*$", "")
+  return cmdline:match("(%S+)$")
+end
+
+config.keys = {
+  {
+    key = "v",
+    mods = "CTRL",
+    action = wezterm.action_callback(function(window, pane)
+      local host = mosh_host(pane)
+      if host then
+        local ok, path = wezterm.run_child_process({ clip_image_to_remote, host })
+        if ok and path ~= "" then
+          pane:send_paste(path)
+          return
+        end
+      end
+      window:perform_action(wezterm.action.SendKey({ key = "v", mods = "CTRL" }), pane)
+    end),
+  },
+}
+
 return config
