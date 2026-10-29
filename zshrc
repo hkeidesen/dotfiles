@@ -243,9 +243,13 @@ alias ctop='docker run --rm -ti -v /var/run/docker.sock:/var/run/docker.sock qua
 alias restart-wm="$HOME/restart-wm.sh"
 alias prs='gh pr status'
 
-# Persistent remote shells (attach existing tmux session, else create it)
-alias hl='ssh -t homelab "tmux new -A -s main"'
-alias dd2='ssh -t datadragon2 "tmux new -A -s main"'
+# Persistent remote shells (attach existing tmux session, else create it).
+# mosh survives network drops/roaming; Ctrl-^ . force-quits a dead session.
+#   --ssh "-S none": bootstrap on a fresh connection, never a stale ControlMaster
+#   --server LC_ALL: hosts only have C.UTF-8, and mosh-server refuses non-UTF-8
+_mosh_tmux() { mosh --ssh="ssh -S none" --server="LC_ALL=C.UTF-8 mosh-server" "$1" -- tmux new -A -s main; }
+alias hl='_mosh_tmux homelab'
+alias dd2='_mosh_tmux datadragon2'
 alias dd2s='ssh datadragon2'
 
 alias timeout="gtimeout"
