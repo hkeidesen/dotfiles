@@ -6,6 +6,10 @@ set -g default-terminal "tmux-256color"
 set -as terminal-overrides ',*:Tc'
 set -as terminal-overrides ',*:Smulx=\E[4::%p1%dm'
 set -as terminal-overrides ',*:Setulc=\E[58::2::%p1%{65536}%/%d::%p1%{256}%/%{255}%&%d::%p1%{255}%&%d%;m'
+# Clipboard (OSC 52): always name the "c" selection. tmux's default sends an
+# empty one (\E]52;;…), which mosh silently drops. %p1%.0s must stay: it
+# consumes the unused first parameter, and ncurses rejects the string without it.
+set -as terminal-overrides ',xterm*:Ms=\E]52;c%p1%.0s;%p2%s\007'
 
 # Keep stock bindings (as per Oh My Tmux) or not
 tmux_conf_preserve_stock_bindings=false
@@ -225,6 +229,12 @@ set -g @continuum-restore 'on'
 # copy-mode-vi to copy. Without this, tmux-yank rebinds MouseDragEnd1Pane
 # and the unbind below has no effect.
 set -g @yank_with_mouse 'off'
+
+# tmux-yank on the Linux servers: there is no xclip/xsel/wl-copy (headless), so
+# tmux-yank binds `y` to "dependencies not installed" and copies nothing. A
+# no-op copy command makes `y` copy-pipe again; tmux then fills its buffer and
+# sends it to the local clipboard via OSC 52 (set-clipboard).
+if-shell '[ "$(uname)" = Linux ]' "set -g @override_copy_command 'cat >/dev/null'"
 
 # Defensive: even with the setting above and copy_to_os_clipboard=false, make
 # sure nothing in copy-mode-vi auto-copies on drag end.
