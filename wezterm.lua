@@ -76,20 +76,40 @@ local function mosh_host(pane)
   return cmdline:match("(%S+)$")
 end
 
+local function ctrl_v(window, pane)
+  local host = mosh_host(pane)
+  if host then
+    local ok, path = wezterm.run_child_process({ clip_image_to_remote, host })
+    if ok and path ~= "" then
+      pane:send_paste(path)
+      return
+    end
+  end
+  window:perform_action(wezterm.action.SendKey({ key = "v", mods = "CTRL" }), pane)
+end
+
+-- Cmd+V with only an image on the clipboard (e.g. from the Paste app) pastes no
+-- text, so the terminal sends nothing. Treat it as Ctrl+V so claude attaches it.
+local function clipboard_is_image_only()
+  local ok, text = wezterm.run_child_process({ "/usr/bin/pbpaste" })
+  if ok and text ~= "" then
+    return false
+  end
+  local ok2, info = wezterm.run_child_process({ "/usr/bin/osascript", "-e", "clipboard info" })
+  return ok2 and (info:find("PNGf") or info:find("TIFF")) ~= nil
+end
+
 config.keys = {
+  { key = "v", mods = "CTRL", action = wezterm.action_callback(ctrl_v) },
   {
     key = "v",
-    mods = "CTRL",
+    mods = "CMD",
     action = wezterm.action_callback(function(window, pane)
-      local host = mosh_host(pane)
-      if host then
-        local ok, path = wezterm.run_child_process({ clip_image_to_remote, host })
-        if ok and path ~= "" then
-          pane:send_paste(path)
-          return
-        end
+      if clipboard_is_image_only() then
+        ctrl_v(window, pane)
+      else
+        window:perform_action(wezterm.action.PasteFrom("Clipboard"), pane)
       end
-      window:perform_action(wezterm.action.SendKey({ key = "v", mods = "CTRL" }), pane)
     end),
   },
 }
