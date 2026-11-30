@@ -15,6 +15,22 @@ vim.schedule(function()
   vim.opt.clipboard = "unnamedplus"
 end)
 
+-- Headless Linux servers (homelab/datadragon2 over mosh + tmux) have no
+-- xclip, so yanks go to the Mac clipboard via OSC 52. Paste reads nvim's own
+-- register: WezTerm/mosh never answer OSC 52 paste queries, so `p` would hang.
+-- To paste from the Mac clipboard, use Cmd+V.
+if vim.fn.has("linux") == 1 and not vim.env.DISPLAY and not vim.env.WAYLAND_DISPLAY then
+  local osc52 = require("vim.ui.clipboard.osc52")
+  local function paste()
+    return { vim.fn.split(vim.fn.getreg(""), "\n"), vim.fn.getregtype("") }
+  end
+  vim.g.clipboard = {
+    name = "OSC 52 (copy only)",
+    copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+    paste = { ["+"] = paste, ["*"] = paste },
+  }
+end
+
 -- Enable break indent
 vim.opt.breakindent = true
 

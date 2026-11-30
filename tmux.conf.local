@@ -246,6 +246,9 @@ set -g @yank_with_mouse 'off'
 # no-op copy command makes `y` copy-pipe again; tmux then fills its buffer and
 # sends it to the local clipboard via OSC 52 (set-clipboard).
 if-shell '[ "$(uname)" = Linux ]' "set -g @override_copy_command 'cat >/dev/null'"
+# nvim on the servers copies via OSC 52 too (see nvim/init.lua). The default
+# `external` drops OSC 52 coming from apps; `on` forwards it through mosh.
+if-shell '[ "$(uname)" = Linux ]' "set -s set-clipboard on"
 
 # Defensive: even with the setting above and copy_to_os_clipboard=false, make
 # sure nothing in copy-mode-vi auto-copies on drag end.
