@@ -29,29 +29,27 @@ return {
         '<leader>dl',
         function()
           local bps = require('dap.breakpoints').get()
-          local fzf = require 'fzf-lua'
           local entries = {}
           for bufnr, buf_bps in pairs(bps) do
             local filename = vim.api.nvim_buf_get_name(bufnr)
             if filename ~= '' then
-              filename = vim.fn.fnamemodify(filename, ':~:.')
+              filename = vim.fs.normalize(filename)
             end
             for _, bp in ipairs(buf_bps) do
               local line = bp.line
               local text = vim.api.nvim_buf_get_lines(bufnr, line - 1, line, false)[1] or ''
               local cond = bp.condition and (' [if: ' .. bp.condition .. ']') or ''
-              entries[#entries + 1] = string.format('%s:%d:1: %s%s', filename, line, vim.trim(text), cond)
+              entries[#entries + 1] = {
+                buf = bufnr, file = filename, pos = { line, 0 },
+                text = string.format('%s:%d: %s%s', filename, line, vim.trim(text), cond),
+              }
             end
           end
           if #entries == 0 then
             vim.notify('No breakpoints set', vim.log.levels.WARN)
             return
           end
-          fzf.fzf_exec(entries, {
-            prompt = 'Breakpoints> ',
-            previewer = 'builtin',
-            actions = fzf.defaults.actions.files,
-          })
+          Snacks.picker({ title = 'Breakpoints', items = entries, format = 'text', preview = 'file' })
         end,
         desc = 'Debug: List Breakpoints',
       },

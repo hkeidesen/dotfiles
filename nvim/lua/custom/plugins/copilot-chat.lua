@@ -11,9 +11,7 @@ return {
         layout = "vertical",
         width = 0.4,
       },
-      -- gpt-5-mini (the plugin default) isn't offered on this account; "auto"
-      -- lets Copilot pick whatever model the account has access to.
-      model = "auto",
+      model = "gpt-6-luna",
     },
   },
 }

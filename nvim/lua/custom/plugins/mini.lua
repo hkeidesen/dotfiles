@@ -7,7 +7,6 @@ return {
     require("mini.icons").setup()
     require("mini.ai").setup({ n_lines = 500 })
     require("mini.surround").setup()
-    require("mini.sessions").setup()
 
     local splitjoin = require("mini.splitjoin")
     local add_comma = splitjoin.gen_hook.add_trailing_separator()
@@ -28,11 +27,10 @@ return {
         },
       },
     })
-
-    vim.api.nvim_create_autocmd("VimLeavePre", {
-      callback = function()
-        MiniSessions.write("last", { force = true })
-      end,
-    })
+    for _, mode in ipairs({ "n", "x" }) do
+      local mapping = vim.fn.maparg("gS", mode, false, true)
+      mapping.desc = "Toggle split/join arguments (line wrapping)"
+      vim.fn.mapset(mode, false, mapping)
+    end
   end,
 }

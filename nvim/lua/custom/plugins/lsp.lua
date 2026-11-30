@@ -207,24 +207,12 @@ return {
             vim.keymap.set("n", lhs, rhs, { buffer = ev.buf, desc = "LSP: " .. desc })
           end
 
-          -- Use fzf-lua for definition/references if available, fallback to builtin
-          local fzf_ok, fzf = pcall(require, "fzf-lua")
-          if fzf_ok then
-            map("gd", fzf.lsp_definitions, "Goto Definition")
-            map("gr", function()
-              fzf.lsp_references({ includeDeclaration = false })
-            end, "Goto References")
-            map("gI", fzf.lsp_implementations, "Goto Implementation")
-            map("gy", fzf.lsp_typedefs, "Goto Type Definition")
-            map("<leader>sw", fzf.grep_cword, "Search Word")
-          else
-            map("gd", vim.lsp.buf.definition, "Goto Definition")
-            map("gr", function()
-              vim.lsp.buf.references({ includeDeclaration = false })
-            end, "Goto References")
-            map("gI", vim.lsp.buf.implementation, "Goto Implementation")
-            map("gy", vim.lsp.buf.type_definition, "Goto Type Definition")
-          end
+          map("gd", function() Snacks.picker.lsp_definitions() end, "Goto Definition")
+          map("gr", function()
+            Snacks.picker.lsp_references({ include_declaration = false })
+          end, "Goto References")
+          map("gI", function() Snacks.picker.lsp_implementations() end, "Goto Implementation")
+          map("gy", function() Snacks.picker.lsp_type_definitions() end, "Goto Type Definition")
 
           map("K", function()
             vim.lsp.buf.hover({
@@ -239,7 +227,7 @@ return {
           map("<leader>rn", vim.lsp.buf.rename, "Rename")
           map("<leader>ca", vim.lsp.buf.code_action, "Code Action")
           map("<leader>cd", vim.diagnostic.open_float, "Diagnostics")
-          vim.keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, { buffer = ev.buf })
+          vim.keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, { buffer = ev.buf, desc = "LSP: Signature help" })
         end,
       })
 

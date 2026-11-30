@@ -48,14 +48,14 @@ return {
         desc = 'Quickfix List (Trouble)',
       },
       {
-        '<leader>tn',
+        '<leader>xn',
         function()
           require('trouble').next { skip_groups = true, jump = true }
         end,
         desc = 'Trouble: Next item',
       },
       {
-        '<leader>tp',
+        '<leader>xp',
         function()
           require('trouble').previous { skip_groups = true, jump = true }
         end,

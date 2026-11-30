@@ -94,6 +94,7 @@ local function run_relevant_go_test()
   local failing_package = nil
   local current_failing_test = nil
   local failure_output = {} -- map of test name -> {lines}
+  local process_output_lines = {}
   local start_time = os.time()
 
   local function update_spinner()
@@ -138,6 +139,9 @@ local function run_relevant_go_test()
     end
 
     for line in data:gmatch("[^\r\n]+") do
+      if #process_output_lines < 20 then
+        table.insert(process_output_lines, line:sub(1, 1000))
+      end
       -- Check for compilation errors (file:line:col: message)
       if line:match("%.go:%d+:%d+:") then
         build_failed = true
@@ -232,28 +236,33 @@ local function run_relevant_go_test()
         end
 
         Snacks.notify(table.concat(lines, "\n"), { level = "error", title = "Go build failed" })
-      elseif total_tests > 0 then
-        if failed_tests > 0 then
-          vim.g.go_test_status = string.format("🔥 %d/%d failed", failed_tests, total_tests)
+      elseif failed_tests > 0 then
+        vim.g.go_test_status = string.format("🔥 %d/%d failed", failed_tests, total_tests)
 
-          local lines = {}
-          local show_tests = math.min(3, #failed_test_names)
-          for i = 1, show_tests do
-            local name = failed_test_names[i]
-            table.insert(lines, "✗ " .. name)
-            local out = failure_output[name] or {}
-            for j = 1, math.min(2, #out) do
-              table.insert(lines, "    " .. out[j])
-            end
+        local lines = {}
+        local show_tests = math.min(3, #failed_test_names)
+        for i = 1, show_tests do
+          local name = failed_test_names[i]
+          table.insert(lines, "✗ " .. name)
+          local out = failure_output[name] or {}
+          for j = 1, math.min(2, #out) do
+            table.insert(lines, "    " .. out[j])
           end
-          if #failed_test_names > show_tests then
-            table.insert(lines, string.format("…and %d more", #failed_test_names - show_tests))
-          end
-
-          Snacks.notify(table.concat(lines, "\n"), { level = "warn", title = "Go tests failed" })
-        else
-          vim.g.go_test_status = string.format("✅ %d/%d passed", total_tests, total_tests)
         end
+        if #failed_test_names > show_tests then
+          table.insert(lines, string.format("…and %d more", #failed_test_names - show_tests))
+        end
+
+        Snacks.notify(table.concat(lines, "\n"), { level = "warn", title = "Go tests failed" })
+      elseif code ~= 0 then
+        vim.g.go_test_status = string.format("❌ Go test exited %d", code)
+        local output = table.concat(process_output_lines, "\n")
+        Snacks.notify(output ~= "" and output or "Go test failed without output", {
+          level = "error",
+          title = "Go test process failed",
+        })
+      elseif total_tests > 0 then
+        vim.g.go_test_status = string.format("✅ %d/%d passed", total_tests, total_tests)
       else
         vim.g.go_test_status = "❌ No tests detected"
       end

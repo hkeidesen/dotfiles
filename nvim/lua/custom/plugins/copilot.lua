@@ -8,7 +8,7 @@ return {
         enabled = true,
         auto_trigger = true,
         hide_during_completion = false, -- keep ghost text visible alongside the blink menu (<Tab> = Copilot, <C-y> = blink)
-        debounce = 15, -- plugin default; ask Copilot almost as soon as you stop typing
+        debounce = 300, -- wait until typing pauses before requesting ghost text
         keymap = {
           accept = "<Tab>",
           accept_word = "<C-l>", -- mirrors your old accept_line roughly

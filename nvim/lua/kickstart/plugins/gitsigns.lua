@@ -2,6 +2,27 @@ return {
   {
     "lewis6991/gitsigns.nvim",
     event = "BufReadPre",
+    init = function()
+      local git_hover = false
+
+      vim.api.nvim_create_autocmd("CursorHold", {
+        group = vim.api.nvim_create_augroup("GitHunkHover", { clear = true }),
+        callback = function()
+          if git_hover and not vim.wo.diff and not require("gitsigns.popup").is_open("hunk") then
+            require("gitsigns").preview_hunk()
+          end
+        end,
+      })
+
+      vim.api.nvim_create_user_command("GitHoverToggle", function()
+        git_hover = not git_hover
+        vim.notify("Git hover: " .. (git_hover and "on" or "off"))
+      end, {})
+
+      vim.keymap.set("n", "<leader>uH", "<cmd>GitHoverToggle<cr>", {
+        desc = "Toggle Git hunk hover",
+      })
+    end,
     opts = {
       signs = {
         add = { text = "┃" },
@@ -99,10 +120,10 @@ return {
         map("n", "<leader>hB", gitsigns.toggle_current_line_blame, { desc = "Toggle line blame" })
 
         -- Diff
-        map("n", "<leader>hd", gitsigns.diffthis, { desc = "Diff this" })
+        map("n", "<leader>hd", gitsigns.diffthis, { desc = "Git diff current file" })
         map("n", "<leader>hD", function()
           gitsigns.diffthis("~")
-        end, { desc = "Diff this ~" })
+        end, { desc = "Git diff current file against previous revision" })
 
         -- Text object
         map({ "o", "x" }, "ih", ":<C-U>Gitsigns select_hunk<CR>", { desc = "Select git hunk" })

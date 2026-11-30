@@ -59,24 +59,20 @@ vim.keymap.set(
   { noremap = true, silent = true, desc = "Allows searching in visual selection" }
 )
 
--- Cycle keymaps
-vim.keymap.set("n", "<leader>cn", "<cmd>cnext<CR>", { noremap = true, silent = true, desc = "Cycle next" })
-vim.keymap.set("n", "<leader>cp", "<cmd>cprev<CR>", { noremap = true, silent = true, desc = "Cycle previous" })
-
 -- Put the current relative file path into clipboard
 vim.keymap.set(
   "n",
   "<leader>y",
   "<cmd>:let @+ = expand('%')<CR>",
-  { noremap = true, silent = true, desc = "Will put the path of the buffer to the clipboard" }
+  { noremap = true, silent = true, desc = "Copy current file path to clipboard" }
 )
 
--- Open TODOs in fzf-lua
+-- Open TODOs in Snacks picker
 vim.keymap.set(
   "n",
   "<leader>td",
-  "<cmd>TodoFzfLua<CR>",
-  { noremap = true, silent = true, desc = "Open TODOs in fzf-lua" }
+  function() Snacks.picker.todo_comments() end,
+  { noremap = true, silent = true, desc = "Open TODOs in Snacks picker" }
 )
 
 -- Open TODOs in QuickFix list
@@ -114,10 +110,10 @@ vim.keymap.set("n", "<leader>tx", function()
 end, { desc = "Toggle markdown checkbox on current line" })
 
 -- Center screen on C-d and C-u
-vim.keymap.set("n", "<C-d>", "<C-d>zz")
-vim.keymap.set("n", "<C-u>", "<C-u>zz")
-vim.keymap.set("n", "<C-f>", "<C-d>zz")
-vim.keymap.set("n", "<C-b>", "<C-u>zz")
+vim.keymap.set("n", "<C-d>", "<C-d>zz", { desc = "Scroll down half page and center cursor" })
+vim.keymap.set("n", "<C-u>", "<C-u>zz", { desc = "Scroll up half page and center cursor" })
+vim.keymap.set("n", "<C-f>", "<C-d>zz", { desc = "Scroll down half page and center cursor" })
+vim.keymap.set("n", "<C-b>", "<C-u>zz", { desc = "Scroll up half page and center cursor" })
 
 --Close all buffers but keep current
 vim.keymap.set(
@@ -162,7 +158,7 @@ vim.keymap.set("n", "cae", 'ggVG"_c', { noremap = true, silent = true, desc = "C
 vim.keymap.set("n", "vae", "ggVG", { noremap = true, silent = true, desc = "Select entire file" })
 
 -- Diagnostic keymaps
-vim.keymap.set("n", "<C-q>", vim.diagnostic.setloclist, { desc = "Open diagnostic [Q]uickfix list" })
+vim.keymap.set("n", "<C-q>", vim.diagnostic.setloclist, { desc = "Open diagnostic location list" })
 
 -- Opening new terminals
 -- INFO: cursorline + floating-window redraws are the main source of input lag in
@@ -254,7 +250,7 @@ require("lazy").setup({
         function()
           require("which-key").show({ global = false })
         end,
-        desc = "Buffer Local Keymaps (which-key)",
+        desc = "Find buffer-local keyboard shortcuts (which-key)",
       },
     },
     opts = {
@@ -297,13 +293,19 @@ require("lazy").setup({
 
       -- Document existing key chains
       spec = {
-        { "<leader>c", group = "[C]ode", mode = { "n", "x" } },
-        { "<leader>d", group = "[D]ocument" },
-        { "<leader>r", group = "[R]ename" },
-        { "<leader>s", group = "[S]earch" },
-        { "<leader>w", group = "[W]orkspace" },
-        { "<leader>t", group = "[T]oggle" },
-        { "<leader>h", group = "Git [H]unk", mode = { "n", "v" } },
+        { "<leader>c", group = "Code", mode = { "n", "x" } },
+        { "<leader>d", group = "Debug" },
+        { "<leader>r", group = "Rename" },
+        { "<leader>s", group = "Search text" },
+        { "<leader>t", group = "Toggles & terminal" },
+        { "<leader>h", group = "Git hunks", mode = { "n", "x" } },
+        { "<leader>f", group = "Find files & pickers" },
+        { "<leader>a", group = "AI / Sidekick", mode = { "n", "x" } },
+        { "<leader>x", group = "Diagnostics / Trouble" },
+        { "<leader>q", group = "Quickfix" },
+        { "<leader>b", group = "Buffers" },
+        { "<leader>m", group = "Harpoon bookmarks" },
+        { "<leader>u", group = "UI" },
       },
     },
   },
@@ -400,20 +402,22 @@ require("lazy").setup({
         select = { lookahead = true },
       })
       local select = require("nvim-treesitter-textobjects.select")
-      vim.keymap.set({ "x", "o" }, "af", function() select.select_textobject("@function.outer", "textobjects") end)
-      vim.keymap.set({ "x", "o" }, "if", function() select.select_textobject("@function.inner", "textobjects") end)
-      vim.keymap.set({ "x", "o" }, "ac", function() select.select_textobject("@class.outer", "textobjects") end)
-      vim.keymap.set({ "x", "o" }, "ic", function() select.select_textobject("@class.inner", "textobjects") end)
+      vim.keymap.set({ "x", "o" }, "af", function() select.select_textobject("@function.outer", "textobjects") end, { desc = "Select outer function" })
+      vim.keymap.set({ "x", "o" }, "if", function() select.select_textobject("@function.inner", "textobjects") end, { desc = "Select inner function" })
+      vim.keymap.set({ "x", "o" }, "ac", function() select.select_textobject("@class.outer", "textobjects") end, { desc = "Select outer class" })
+      vim.keymap.set({ "x", "o" }, "ic", function() select.select_textobject("@class.inner", "textobjects") end, { desc = "Select inner class" })
       vim.api.nvim_create_autocmd("FileType", {
         pattern = "json",
         callback = function(event)
-          vim.keymap.set({ "x", "o" }, "ap", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf })
-          vim.keymap.set({ "x", "o" }, "eo", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf })
+          vim.keymap.set({ "x", "o" }, "ap", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf, desc = "Select JSON property" })
+          vim.keymap.set({ "x", "o" }, "eo", function() select.select_textobject("@property.outer", "textobjects") end, { buffer = event.buf, desc = "Select JSON property" })
         end,
       })
     end,
   },
 }, {
+  -- plugin/restart_on_config_change.lua restarts nvim instead
+  change_detection = { enabled = false },
   ui = {
     icons = vim.g.have_nerd_font and {} or {
       cmd = "⌘",
