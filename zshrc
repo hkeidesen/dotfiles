@@ -25,6 +25,10 @@ export GPG_TTY="$(tty)"
 
 # Docker (Colima)
 export CTOP_DOCKER_SOCKET="unix://$HOME/.colima/default/docker.sock"
+# Testcontainers ignores Docker contexts; the host comes from ~/.testcontainers.properties
+# (colima x86, since SQL Server has no arm64 image). Ryuk mounts the socket from inside
+# the VM, where it lives at the standard path, not the macOS one.
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 
 # XDG_RUNTIME_DIR: macOS doesn't set this, so nvim falls back to a long path
 # under $TMPDIR (nvim.<username>/<random>/...). Combined with this user's long
@@ -117,6 +121,12 @@ node() { __init_nvm; node "$@"; }
 npm()  { __init_nvm; npm "$@"; }
 npx()  { __init_nvm; npx "$@"; }
 pnpm() { __init_nvm; pnpm "$@"; }
+
+# Newest installed Node's bin on PATH without loading nvm, so global npm CLIs
+# (ruflo, …) resolve in fresh shells — e.g. each Claude Code command
+__nvm_bins=("$NVM_DIR"/versions/node/v*/bin(N/n))
+(( ${#__nvm_bins} )) && export PATH="${__nvm_bins[-1]}:$PATH"
+unset __nvm_bins
 
 # pnpm global bin dir (pnpm installed via Homebrew, not the standalone
 # installer, so `pnpm setup` doesn't work — set this manually instead)
