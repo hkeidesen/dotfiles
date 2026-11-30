@@ -75,6 +75,31 @@ local function mosh_host(pane)
   return cmdline:match("(%S+)$")
 end
 
+-- Coloured window border while the active pane is on a server (mosh), in that
+-- host's tmux accent colour (tmux.conf.local), so a remote shell is obvious.
+local host_border = { homelab = "#c4b28a", datadragon2 = "#c4746e" }
+
+wezterm.on("update-status", function(window, pane)
+  local colour = host_border[mosh_host(pane) or ""]
+  local overrides = window:get_config_overrides() or {}
+  local current = overrides.window_frame and overrides.window_frame.border_left_color
+  if current == colour then
+    return
+  end
+  if colour then
+    local w = "4pt"
+    overrides.window_frame = {
+      border_left_width = w, border_right_width = w,
+      border_top_height = w, border_bottom_height = w,
+      border_left_color = colour, border_right_color = colour,
+      border_top_color = colour, border_bottom_color = colour,
+    }
+  else
+    overrides.window_frame = nil
+  end
+  window:set_config_overrides(overrides)
+end)
+
 local function ctrl_v(window, pane)
   local host = mosh_host(pane)
   if host then
