@@ -30,6 +30,14 @@ elif command -v apt-get &>/dev/null; then
   if sudo -n true 2>/dev/null; then
     echo "Installing apt packages..."
     sudo apt-get update -qq && sudo apt-get install -y -qq $pkgs >/dev/null
+    # nvim-treesitter builds parsers with the tree-sitter CLI, which Ubuntu
+    # doesn't package: install the official release binary.
+    if ! command -v tree-sitter &>/dev/null; then
+      echo "Installing tree-sitter CLI..."
+      curl -fsSL https://github.com/tree-sitter/tree-sitter/releases/latest/download/tree-sitter-linux-x64.gz \
+        | gunzip | sudo tee /usr/local/bin/tree-sitter >/dev/null
+      sudo chmod +x /usr/local/bin/tree-sitter
+    fi
   else
     echo "No passwordless sudo — install these yourself: sudo apt-get install $pkgs"
   fi
