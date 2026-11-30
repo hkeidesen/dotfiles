@@ -262,6 +262,19 @@ alias hl='_mosh_tmux homelab'
 alias dd2='_mosh_tmux datadragon2'
 alias dd2s='ssh datadragon2'
 
+# Bring the servers' dotfiles up to date: pull ~/dotfiles from GitHub, re-link,
+# reload tmux. Commit + push on the Mac first — the servers pull, they don't sync.
+dotsync() {
+  [ -n "$(git -C ~/dotfiles log @{u}.. --oneline 2>/dev/null)" ] &&
+    echo "⚠️  ~/dotfiles has unpushed commits — the servers won't see them"
+  local h
+  for h in homelab datadragon2; do
+    echo "── $h"
+    ssh -o ConnectTimeout=8 "$h" 'git -C ~/dotfiles pull --ff-only -q && ~/dotfiles/link.sh &&
+      { tmux source-file ~/.tmux.conf 2>/dev/null || true; } && git -C ~/dotfiles log --oneline -1'
+  done
+}
+
 alias timeout="gtimeout"
 
 # ------------------------------------------------------------------------------

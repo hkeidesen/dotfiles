@@ -1,45 +1,52 @@
 #!/bin/bash
+#
+# Symlink dotfiles into $HOME. Idempotent; works on the Mac and the Linux
+# servers (homelab, datadragon2). Never overwrites: if a real file/folder is in
+# the way it is skipped with a warning (move it away, then re-run).
+#
 
 set -e
 
-echo "🔗 Linking dotfiles into \$HOME..."
+DOTFILES="$(cd "$(dirname "$0")" && pwd)"
 
-rm -f "$HOME/.config/espanso"  # remove stale symlink if present
-mkdir -p "$HOME/.config/espanso"
-
-link() {
-  src="$PWD/$1"
-  dest="$HOME/.$2"
-  ln -sf "$src" "$dest"
+link() {  # link <path in repo> <path under $HOME>
+  local src="$DOTFILES/$1" dest="$HOME/$2"
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+    return
+  fi
+  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    echo "⚠️  Skipped $dest: a real file/folder is there"
+    return
+  fi
+  mkdir -p "$(dirname "$dest")"
+  ln -sfn "$src" "$dest"
   echo "✅ Linked $dest → $src"
 }
 
-# Files
-link zshrc zshrc
-link wezterm.lua wezterm.lua
-link gitconfig gitconfig
-link starship.toml config/starship.toml  # symlink into ~/.config/starship.toml
-link tmux.conf.local tmux.conf.local
-link zprofile zprofile
-link gitignore_global gitignore
-link espanso.yml config/espanso/match/base.yml
+# ── Everywhere ────────────────────────────────────────────────────────
+link tmux.conf.local .tmux.conf.local
+link nvim .config/nvim
 
-link yabairc yabairc
-link skhdrc skhdrc
+# ── Mac only ──────────────────────────────────────────────────────────
+if [ "$(uname)" = Darwin ]; then
+  link zshrc .zshrc
+  link zprofile .zprofile
+  link wezterm.lua .wezterm.lua
+  link gitconfig .gitconfig
+  link gitignore_global .gitignore
+  link starship.toml .config/starship.toml
+  link espanso.yml .config/espanso/match/base.yml
+  link yabairc .yabairc
+  link skhdrc .skhdrc
+  link Brewfile Brewfile
+  link restart-wm.sh restart-wm.sh
 
-# Non-dotfiles (no leading dot)
-ln -sf "$PWD/Brewfile" "$HOME/Brewfile"
-ln -sf "$PWD/restart-wm.sh" "$HOME/restart-wm.sh"
-
-# Folders
-ln -sfn "$PWD/nvim" "$HOME/.config/nvim"
-ln -sfn "$PWD/btop" "$HOME/.config/btop"
-ln -sfn "$PWD/sketchybar" "$HOME/.config/sketchybar"
-ln -sfn "$PWD/karabiner" "$HOME/.config/karabiner"
-ln -sfn "$PWD/lnav" "$HOME/.config/lnav"
-ln -sfn "$PWD/gh" "$HOME/.config/gh"
-ln -sfn "$PWD/raycast" "$HOME/.config/raycast"
-ln -sfn "$PWD/broot" "$HOME/.config/broot"
-ln -sfn "$PWD/config/atuin" "$HOME/.config/atuin"
-
-echo "✨ All symlinks created!"
+  link btop .config/btop
+  link sketchybar .config/sketchybar
+  link karabiner .config/karabiner
+  link lnav .config/lnav
+  link gh .config/gh
+  link raycast .config/raycast
+  link broot .config/broot
+  link config/atuin .config/atuin
+fi
