@@ -11,31 +11,30 @@ config.font = wezterm.font_with_fallback({
   { family = "Statusline Bar", scale = 1.1 },
   "Apple Color Emoji",
 })
--- Entryway UI palette, adapted from techbase.nvim's WezTerm template.
-config.color_schemes = {
-  Entryway = {
-    foreground = "#E0E6F0",
-    background = "#24282d",
-    cursor_bg = "#ed333b",
-    cursor_border = "#ed333b",
-    cursor_fg = "#24282d",
-    selection_bg = "#2E4B6C",
-    selection_fg = "#E0E6F0",
-    split = "#292c31",
-    ansi = {
-      "#24282d", "#F71735", "#74BAA8", "#E9B872",
-      "#A9B9EF", "#BCB6EC", "#8FB8D8", "#E0E6F0",
-    },
-    brights = {
-      "#676C92", "#FFC0C5", "#0EC256", "#FFA630",
-      "#6A8BE3", "#D6DDEA", "#74BAA8", "#d9e0ed",
-    },
+-- Kanagawa dragon, from kanagawa.nvim's extras/wezterm/kanagawa-dragon.lua.
+config.force_reverse_video_cursor = true
+config.colors = {
+  foreground = "#c5c9c5",
+  background = "#181616",
+  cursor_bg = "#C8C093",
+  cursor_fg = "#C8C093",
+  cursor_border = "#C8C093",
+  selection_fg = "#C8C093",
+  selection_bg = "#2D4F67",
+  scrollbar_thumb = "#16161D",
+  split = "#16161D",
+  ansi = {
+    "#0D0C0C", "#C4746E", "#8A9A7B", "#C4B28A",
+    "#8BA4B0", "#A292A3", "#8EA4A2", "#C8C093",
+  },
+  brights = {
+    "#A6A69C", "#E46876", "#87A987", "#E6C384",
+    "#7FB4CA", "#938AA9", "#7AA89F", "#C5C9C5",
   },
 }
-config.color_scheme = "Entryway"
 config.font_size = 14.0
 config.line_height = 1.5
-config.cell_width = 1.2
+config.cell_width = 1.0
 config.window_background_opacity = 1.0
 config.macos_window_background_blur = 0
 

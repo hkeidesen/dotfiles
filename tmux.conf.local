@@ -32,24 +32,24 @@ tmux_conf_24b_colour=auto
 # Theming on
 tmux_conf_theme=enabled
 
-# Entryway palette (techbase.nvim)
-tmux_conf_theme_colour_1="#24282d"
-tmux_conf_theme_colour_2="#474B65"
-tmux_conf_theme_colour_3="#676C92"
-tmux_conf_theme_colour_4="#6A8BE3"
-tmux_conf_theme_colour_5="#E9B872"
-tmux_conf_theme_colour_6="#24282d"
-tmux_conf_theme_colour_7="#24282d"
-tmux_conf_theme_colour_8="#24282d"
-tmux_conf_theme_colour_9="#E9B872"
-tmux_conf_theme_colour_10="#8FB8D8"
-tmux_conf_theme_colour_11="#74BAA8"
-tmux_conf_theme_colour_12="#676C92"
-tmux_conf_theme_colour_13="#E0E6F0"
-tmux_conf_theme_colour_14="#24282d"
-tmux_conf_theme_colour_15="#24282d"
-tmux_conf_theme_colour_16="#3A1A21"
-tmux_conf_theme_colour_17="#E0E6F0"
+# Kanagawa dragon palette (kanagawa.nvim)
+tmux_conf_theme_colour_1="#181616"
+tmux_conf_theme_colour_2="#625e5a"
+tmux_conf_theme_colour_3="#737c73"
+tmux_conf_theme_colour_4="#8ba4b0"
+tmux_conf_theme_colour_5="#c4b28a"
+tmux_conf_theme_colour_6="#181616"
+tmux_conf_theme_colour_7="#181616"
+tmux_conf_theme_colour_8="#181616"
+tmux_conf_theme_colour_9="#c4b28a"
+tmux_conf_theme_colour_10="#b6927b"
+tmux_conf_theme_colour_11="#8a9a7b"
+tmux_conf_theme_colour_12="#737c73"
+tmux_conf_theme_colour_13="#c5c9c5"
+tmux_conf_theme_colour_14="#181616"
+tmux_conf_theme_colour_15="#181616"
+tmux_conf_theme_colour_16="#43242B"
+tmux_conf_theme_colour_17="#c5c9c5"
 
 # Window style
 tmux_conf_theme_window_fg="default"
@@ -166,9 +166,9 @@ tmux_conf_theme_clock_style="24"
 # trackpads turns a stray click-drag into pbcopy "" and wipes the clipboard.
 # Explicit `y` in copy-mode-vi still copies to the OS clipboard via tmux-yank.
 tmux_conf_copy_to_os_clipboard=false
-# Match Entryway's Visual selection while keeping the message accent.
+# Match Kanagawa's Visual selection while keeping the message accent.
 tmux_conf_theme_mode_fg="$tmux_conf_theme_colour_17"
-tmux_conf_theme_mode_bg="#2E4B6C"
+tmux_conf_theme_mode_bg="#223249"
 tmux_conf_theme_message_bg="$tmux_conf_theme_colour_5"
 
 # URL scan
@@ -194,17 +194,17 @@ set -g @plugin 'niksingh710/minimal-tmux-status'  # minimal status line
 # continuum must load after minimal-tmux-status: it autosaves via a hook in
 # status-right, which minimal-tmux-status overwrites
 set -g @plugin 'tmux-plugins/tmux-continuum'  # autosave
-set -g @minimal-tmux-bg "#6A8BE3"
-set -g @minimal-tmux-fg "#24282d"
+set -g @minimal-tmux-bg "#8ba4b0"
+set -g @minimal-tmux-fg "#181616"
 
 # Per-host identity: this file is shared by the Mac, macdragon and datadragon2,
 # so each host gets its own accent colour and a name label at the far left of
 # the status bar. The label inverts to the accent colour while prefix is held.
 %if "#{==:#{host_short},macdragon}"
-set -g @minimal-tmux-bg "#E9B872"
+set -g @minimal-tmux-bg "#c4b28a"
 set -g @minimal-tmux-indicator-str "  macdragon  "
 %elif "#{==:#{host_short},datadragon2}"
-set -g @minimal-tmux-bg "#E06C75"
+set -g @minimal-tmux-bg "#c4746e"
 set -g @minimal-tmux-indicator-str "  datadragon2  "
 %elif "#{==:#{host_short},AM-G5VJ92XR73}"
 set -g @minimal-tmux-indicator-str "  mac  "
@@ -220,10 +220,21 @@ bind o if-shell '[ "#{window_zoomed_flag}" = "1" ]' 'last-pane; resize-pane -Z' 
 #   sessions:    name  N windows  attached
 #   windows:    N  name  ● (active in session)  zoomed/bell tags
 unbind W
-bind W choose-tree -Zw -F '#{?pane_format,#[fg=#676C92]  #[default]#{pane_current_command} #[fg=#676C92]"#{pane_title}",#{?window_format,#[fg=#676C92]  #[fg=#6A8BE3,bold]#{window_index}#[nobold]  #[default]#{window_name}#{?window_active, #[fg=#74BAA8]●,}#{?window_zoomed_flag, #[fg=#676C92] zoomed,}#{?window_bell_flag, #[fg=#E9B872] bell,},#[fg=#74BAA8,bold]  #{session_name}#[nobold,fg=#676C92]  #{session_windows} windows#{?session_attached, #[fg=#6A8BE3]  attached,}}'
+bind W choose-tree -Zw -F '#{?pane_format,#[fg=#737c73]  #[default]#{pane_current_command} #[fg=#737c73]"#{pane_title}",#{?window_format,#[fg=#737c73]  #[fg=#8ba4b0,bold]#{window_index}#[nobold]  #[default]#{window_name}#{?window_active, #[fg=#8a9a7b]●,}#{?window_zoomed_flag, #[fg=#737c73] zoomed,}#{?window_bell_flag, #[fg=#c4b28a] bell,},#[fg=#8a9a7b,bold]  #{session_name}#[nobold,fg=#737c73]  #{session_windows} windows#{?session_attached, #[fg=#8ba4b0]  attached,}}'
 
 # -- plugin configuration --------------------------------------------------
 set -g @continuum-restore 'on'
+set -g @continuum-save-interval '5'
+
+# continuum autosaves from a #(...) hook in status-right, but minimal-tmux-status
+# rewrites status-right from a background job, so the hook got lost and saves
+# stopped. Put the exact same hook in minimal's extra so it always survives;
+# continuum sees it's already there and doesn't add a second one.
+set -g @minimal-tmux-status-right-extra "#($HOME/.tmux/plugins/tmux-continuum/scripts/continuum_save.sh)"
+
+# Bring nvim panes back as plain `nvim` (dropping `.`/file args), so
+# auto-session restores that directory's session.
+set -g @resurrect-processes '"nvim->nvim"'
 
 # tmux-yank: don't auto-copy on mouse drag end. Require explicit `y` in
 # copy-mode-vi to copy. Without this, tmux-yank rebinds MouseDragEnd1Pane
