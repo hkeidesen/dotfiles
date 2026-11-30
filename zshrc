@@ -271,7 +271,9 @@ dotsync() {
   for h in homelab datadragon2; do
     echo "── $h"
     ssh -o ConnectTimeout=8 "$h" 'git -C ~/dotfiles pull --ff-only -q && ~/dotfiles/link.sh &&
-      { tmux source-file ~/.tmux.conf 2>/dev/null || true; } && git -C ~/dotfiles log --oneline -1'
+      { tmux source-file ~/.tmux.conf 2>/dev/null || true; } &&
+      { ! command -v nvim >/dev/null || nvim --headless "+Lazy! restore" +qa >/dev/null 2>&1; } &&
+      git -C ~/dotfiles log --oneline -1'
   done
 }
 

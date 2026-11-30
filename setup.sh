@@ -49,9 +49,15 @@ echo "Creating symlinks..."
 bash "$DOTFILES/link.sh"
 
 # ── Neovim plugins ────────────────────────────────────────────────────
+# Mac: sync (updates + rewrites lazy-lock.json). Servers: restore exactly the
+# lockfile's versions, so they match the Mac and never dirty the repo.
 if command -v nvim &>/dev/null; then
   echo "Syncing Neovim plugins..."
-  nvim --headless "+Lazy! sync" +qa
+  if [ "$OS" = Darwin ]; then
+    nvim --headless "+Lazy! sync" +qa
+  else
+    nvim --headless "+Lazy! restore" +qa
+  fi
 fi
 
 # ── Mac only: default shell + launchd agents ──────────────────────────
