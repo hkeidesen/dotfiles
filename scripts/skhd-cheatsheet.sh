@@ -2,7 +2,7 @@
 
 # Required parameters:
 # @raycast.schemaVersion 1
-# @raycast.title Skhd Cheatsheet
+# @raycast.title Yabai Shortcuts (Skhd Cheatsheet)
 # @raycast.mode fullOutput
 
 # Optional parameters:
@@ -10,7 +10,7 @@
 # @raycast.packageName skhd
 
 # Documentation:
-# @raycast.description Show all skhd keybindings from skhdrc
+# @raycast.description See the keyboard shortcuts for tiling, moving, and focusing windows
 
 SKHDRC="$HOME/dotfiles/skhdrc"
 
@@ -31,12 +31,18 @@ awk '
   }
   {
     after_blank = 0
-    if (index($0, " : ") == 0) next
-    split($0, parts, " : ")
-    key = parts[1]
-    cmd = parts[2]
+    separator = index($0, " : ")
+    if (separator == 0) next
+    key = substr($0, 1, separator - 1)
+    cmd = substr($0, separator + 3)
     gsub(/yabai -m /, "", cmd)
     gsub(/^[ \t]+|[ \t]+$/, "", key)
+    sub(/0x2E$/, "M", key)
+    sub(/0x2B$/, ",", key)
+    sub(/0x2F$/, ".", key)
+    gsub(/alt/, "Option", key)
+    gsub(/shift/, "Shift", key)
+    gsub(/ctrl/, "Control", key)
     printf "  %-26s %s\n", key, cmd
   }
 ' "$SKHDRC"

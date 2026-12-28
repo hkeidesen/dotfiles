@@ -330,3 +330,6 @@ _auto_track_dotfiles() {
 # zprof
 
 source /Users/hans-kristian.norum/.config/broot/launcher/bash/br
+
+# sentry
+fpath=("/Users/hans-kristian.norum/.local/share/zsh/site-functions" $fpath); if [[ -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi
