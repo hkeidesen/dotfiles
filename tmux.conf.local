@@ -200,12 +200,14 @@ set -g @minimal-tmux-justify 'left'
 set -g @minimal-tmux-use-arrow 'true'
 set -g @minimal-tmux-left-arrow ''
 set -g @minimal-tmux-right-arrow ''
-set -g @minimal-tmux-status-left '#[fg=#{?client_prefix,#{@minimal-tmux-fg},#a6a69c},bg=#{?client_prefix,#{@minimal-tmux-bg},default},bold]#{@minimal-tmux-indicator-str}#[default]'
+set -g @minimal-tmux-status-left '#[fg=#{?client_prefix,#{@minimal-tmux-bg},#{@minimal-tmux-fg}},bg=#{?client_prefix,#{@minimal-tmux-fg},#{@minimal-tmux-bg}},bold]#{@minimal-tmux-indicator-str}#[default]'
+# Keep the running status bar in sync when cron sources this file.
+set -g status-left '#{E:@minimal-tmux-status-left}#{E:@minimal-tmux-status-left-extra}'
 set -g @minimal-tmux-status-right '#[fg=#332f2e,bg=default]#[fg=#c5c9c5,bg=#332f2e] #S #[fg=#332f2e,bg=default] '
 
 # Per-host identity: this file is shared by the Mac, macdragon and datadragon2,
 # so each host gets its own accent colour and a name label at the far left of
-# the status bar. The label inverts to the accent colour while prefix is held.
+# the status bar. The label swaps foreground and background while prefix is held.
 %if "#{==:#{host_short},macdragon}"
 set -g @minimal-tmux-bg "#c4b28a"
 set -g @minimal-tmux-indicator-str "  macdragon  "
