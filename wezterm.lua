@@ -79,6 +79,23 @@ end
 -- host's tmux accent colour (tmux.conf.local), so a remote shell is obvious.
 local host_border = { homelab = "#c4b28a", datadragon2 = "#c4746e" }
 
+local host_labels = {
+  [wezterm.hostname():match("^[^.]+")] = "MacBook",
+  macdragon = "hl",
+  datadragon2 = "dd2",
+}
+local window_labels = { claude = "Claude", codex = "Codex" }
+
+wezterm.on("format-window-title", function(_, pane)
+  -- Use the hostname and window name from tmux's terminal title.
+  local title = pane.title:gsub("^%[mosh%]%s+", "")
+  local host, name = title:match("^(%S+) ❐ .- ● %d+ (.+)$")
+  local label = host_labels[host]
+  if label then
+    return label .. " · " .. (window_labels[name] or name)
+  end
+end)
+
 wezterm.on("update-status", function(window, pane)
   local colour = host_border[mosh_host(pane) or ""]
   local overrides = window:get_config_overrides() or {}
