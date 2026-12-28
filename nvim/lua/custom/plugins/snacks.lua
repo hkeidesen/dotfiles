@@ -83,6 +83,14 @@ return {
       sources = {
         grep = { hidden = true, follow = true, exclude = grep_excludes },
         grep_word = { hidden = true, follow = true, exclude = grep_excludes },
+        -- Snacks defaults `lines` to an ivy layout previewing in the main
+        -- window; use the same layout as every other picker instead.
+        lines = {
+          layout = {
+            preset = function() return vim.o.columns >= 120 and "default" or "vertical" end,
+            preview = true,
+          },
+        },
       },
     },
     explorer = { enabled = false },

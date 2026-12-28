@@ -24,6 +24,14 @@ return {
     keys = {
       { "-", "<cmd>Oil<CR>", desc = "Open parent directory" },
     },
+    init = function()
+      -- Snacks picker skips non-file windows (oil is buftype=acwrite) when choosing
+      -- where to open, and falls back to the Sidekick terminal. Mark oil as a target.
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "oil",
+        callback = function(args) vim.b[args.buf].snacks_main = true end,
+      })
+    end,
     opts = {
       default_file_explorer = true,
       delete_to_trash = true,

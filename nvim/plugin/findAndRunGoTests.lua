@@ -2,91 +2,60 @@
 
 -- Module-level state for cancellation & debounce
 local current_handle = nil
-local current_stdout = nil
-local current_stderr = nil
-local current_is_running = false -- shared flag to stop the spinner
 local debounce_timer = nil
 local DEBOUNCE_MS = 1000
 
-local function find_test_file()
-  local current_file = vim.fn.expand("%:p")
+local function find_test_file(file)
+  local test = file:match("_test%.go$") and file or file:gsub("%.go$", "_test.go")
+  if vim.fn.filereadable(test) == 1 then
+    return test
+  end
+end
 
-  -- Skip if no file or not a regular file
-  if current_file == "" or vim.fn.filereadable(current_file) == 0 then
-    return nil
+local function test_pattern(file)
+  local test = find_test_file(file)
+  if not test then
+    return
   end
 
-  -- If we're already in a test file, return it
-  if current_file:match("_test%.go$") then
-    return current_file
+  local source = table.concat(vim.fn.readfile(test), "\n")
+  local ok, parser = pcall(vim.treesitter.get_string_parser, source, "go")
+  if not ok or not parser then
+    return -- Fall back to the package when the Go parser isn't installed.
   end
 
-  local file_dir = vim.fn.fnamemodify(current_file, ":h")
-  local file_name = vim.fn.fnamemodify(current_file, ":t")
-
-  -- Check if directory exists
-  if vim.fn.isdirectory(file_dir) == 0 then
-    return nil
+  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+  local names = {}
+  for node in parser:parse()[1]:root():iter_children() do
+    if node:type() == "function_declaration" then
+      local field = node:field("name")[1]
+      local name = field and vim.treesitter.get_node_text(field, source)
+      if name and name ~= "TestMain"
+        and (name:match("^Test%f[^a-z]") or name:match("^Example%f[^a-z]") or name:match("^Fuzz%f[^a-z]"))
+      then
+        local first, _, last = node:range()
+        if file == test and first <= row and row <= last then
+          return "^" .. name .. "$"
+        end
+        table.insert(names, name)
+      end
+    end
   end
-
-  -- Get the base name without .go extension
-  local base_name = file_name:gsub("%.go$", "")
-
-  -- Look for the corresponding test file: <basename>_test.go
-  local corresponding_test = file_dir .. "/" .. base_name .. "_test.go"
-
-  if vim.fn.filereadable(corresponding_test) == 1 then
-    return corresponding_test
+  if #names > 0 then
+    return "^(" .. table.concat(names, "|") .. ")$"
   end
-
-  -- No corresponding test file found
-  return nil
 end
 
 local spinners = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 
---- Kill the currently running test process (if any) and stop its spinner.
-local function cancel_current_run()
-  -- Stop the spinner of the previous run
-  current_is_running = false
-
-  if current_handle then
-    -- Kill the process group so child processes (go compile, etc.) also die
-    if not current_handle:is_closing() then
-      current_handle:kill("sigkill")
-    end
-    -- The exit callback will close pipes and handle cleanup.
-    -- Nil out refs so the exit callback knows it was cancelled.
-    current_handle = nil
-    current_stdout = nil
-    current_stderr = nil
+local function run_relevant_go_test(file, pattern)
+  if current_handle and not current_handle:is_closing() then
+    current_handle:kill("sigkill")
   end
-end
-
-local function run_relevant_go_test()
-  -- Skip if buffer doesn't have a valid file path
-  local current_file = vim.fn.expand("%:p")
-  if current_file == "" or vim.fn.filereadable(current_file) == 0 then
-    return
-  end
-
-  local test_file = find_test_file()
-
-  if not test_file then
-    vim.g.go_test_status = "🚨 No matching test file"
-    vim.schedule(function()
-      vim.cmd("redrawstatus")
-    end)
-    return
-  end
-
-  -- Cancel any in-flight run before starting a new one
-  cancel_current_run()
-
-  local file_dir = vim.fn.fnamemodify(test_file, ":h")
+  current_handle = nil
+  local handle
+  local file_dir = vim.fn.fnamemodify(file, ":h")
   local total_tests, running_tests, failed_tests = 0, 0, 0
-  current_is_running = true
-  local is_running_ref = true -- local ref so the spinner closure captures it
   local spinner_index = 1
   local build_failed = false
   local compilation_errors = {}
@@ -95,18 +64,8 @@ local function run_relevant_go_test()
   local current_failing_test = nil
   local failure_output = {} -- map of test name -> {lines}
   local process_output_lines = {}
-  local start_time = os.time()
-
   local function update_spinner()
-    if not current_is_running or not is_running_ref then
-      return
-    end
-
-    -- Check for timeout after 10 seconds
-    if os.time() - start_time > 10 then
-      vim.g.go_test_status = "⏱️ Test timeout"
-      is_running_ref = false
-      current_is_running = false
+    if current_handle ~= handle then
       return
     end
 
@@ -125,13 +84,6 @@ local function run_relevant_go_test()
 
     vim.defer_fn(update_spinner, 100)
   end
-
-  update_spinner()
-
-  local stdout = vim.loop.new_pipe(false)
-  local stderr = vim.loop.new_pipe(false)
-  current_stdout = stdout
-  current_stderr = stderr
 
   local function process_output(data)
     if not data then
@@ -184,38 +136,39 @@ local function run_relevant_go_test()
     end
   end
 
-  local handle
-  handle = vim.loop.spawn("go", {
-    args = { "test", "-v", "." },
+  local function reader()
+    local pending = ""
+    return function(_, data)
+      if not data then
+        process_output(pending)
+        pending = ""
+        return
+      end
+      local chunk = pending .. data
+      local last = chunk:match("^.*()\n") or 0
+      pending = chunk:sub(last + 1)
+      process_output(chunk:sub(1, last))
+    end
+  end
+
+  local cmd = { "go", "test", "-v" }
+  if pattern then
+    vim.list_extend(cmd, { "-run", pattern })
+  end
+  table.insert(cmd, ".")
+  local ok
+  ok, handle = pcall(vim.system, cmd, {
     cwd = file_dir,
-    stdio = { nil, stdout, stderr },
-  }, function(code)
-    is_running_ref = false
-    if not stdout:is_closing() then
-      stdout:close()
-    end
-    if not stderr:is_closing() then
-      stderr:close()
-    end
-    if not handle:is_closing() then
-      handle:close()
-    end
-
-    -- If this run was cancelled mid-flight, the module refs already point at a
-    -- newer run (or nil). Bail without notifying so we don't double-fire.
-    local was_active = (current_handle == handle)
-    if was_active then
-      current_handle = nil
-      current_stdout = nil
-      current_stderr = nil
-      current_is_running = false
-    end
-
-    if not was_active then
-      return
-    end
-
+    text = true,
+    stdout = reader(),
+    stderr = reader(),
+  }, function(result)
     vim.schedule(function()
+      if current_handle ~= handle then
+        return
+      end
+      current_handle = nil
+      local code = result.code
       if build_failed then
         local err_count = #compilation_errors
         vim.g.go_test_status = string.format("🏗️ Build failed: %d error(s)", err_count)
@@ -270,15 +223,14 @@ local function run_relevant_go_test()
     end)
   end)
 
+  if not ok then
+    vim.g.go_test_status = "❌ Cannot start go test"
+    vim.cmd("redrawstatus")
+    Snacks.notify(tostring(handle), { level = "error", title = "Go test process failed" })
+    return
+  end
   current_handle = handle
-
-  vim.loop.read_start(stdout, function(_, data)
-    process_output(data)
-  end)
-
-  vim.loop.read_start(stderr, function(_, data)
-    process_output(data)
-  end)
+  update_spinner()
 end
 
 -- Augroup with clear=true so re-sourcing this file (lazy.nvim reload, :luafile,
@@ -287,21 +239,50 @@ end
 -- duplicate Snacks notification on save.
 local augroup = vim.api.nvim_create_augroup("FindAndRunGoTests", { clear = true })
 
--- Auto-run relevant tests on save (debounced)
+local function cancel_pending()
+  if debounce_timer then
+    debounce_timer:close()
+    debounce_timer = nil
+  end
+end
+
+vim.api.nvim_create_autocmd("FileType", {
+  group = augroup,
+  pattern = "go",
+  callback = function(args)
+    vim.api.nvim_buf_create_user_command(args.buf, "GoTest", function(opts)
+      local file = vim.api.nvim_buf_get_name(args.buf)
+      if vim.bo[args.buf].modified or vim.fn.filereadable(file) == 0 then
+        vim.notify("Save the Go file before running tests", vim.log.levels.WARN)
+        return
+      end
+      cancel_pending()
+      run_relevant_go_test(file, not opts.bang and test_pattern(file))
+    end, { bang = true, desc = "Run enclosing test or matching file tests (! for package)" })
+    vim.b[args.buf].undo_ftplugin = (vim.b[args.buf].undo_ftplugin or "") .. " | delcommand -buffer GoTest"
+  end,
+})
+
+-- Auto-run the saved file's package only when it has a matching test file.
 vim.api.nvim_create_autocmd("BufWritePost", {
   group = augroup,
   pattern = "*.go",
-  callback = function()
-    if debounce_timer then
-      debounce_timer:stop()
-      debounce_timer:close()
-      debounce_timer = nil
-    end
-    debounce_timer = vim.uv.new_timer()
-    debounce_timer:start(DEBOUNCE_MS, 0, vim.schedule_wrap(function()
-      debounce_timer:close()
-      debounce_timer = nil
-      pcall(run_relevant_go_test)
+  callback = function(args)
+    local file = vim.api.nvim_buf_get_name(args.buf)
+    cancel_pending()
+    local timer = vim.uv.new_timer()
+    debounce_timer = timer
+    timer:start(DEBOUNCE_MS, 0, vim.schedule_wrap(function()
+      if debounce_timer ~= timer then
+        return
+      end
+      cancel_pending()
+      if find_test_file(file) then
+        run_relevant_go_test(file)
+      else
+        vim.g.go_test_status = "🚨 No matching test file"
+        vim.cmd("redrawstatus")
+      end
     end))
   end,
 })

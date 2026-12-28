@@ -1,4 +1,5 @@
 local golangci = require("custom.golangci")
+local golines_args = { "-m", "130" }
 
 -- For JS-family files, prefer biome when the project has a biome.json,
 -- otherwise prettier. NEVER chain biome → prettier as a fallback list:
@@ -121,7 +122,12 @@ return {
           prepend_args = { "--indent-type", "Spaces", "--indent-width", "2" },
         },
         golines = {
-          prepend_args = { "-m", "130" },
+          prepend_args = golines_args,
+        },
+        golines_comments = {
+          inherit = "golines",
+          prepend_args = golines_args,
+          append_args = { "--shorten-comments" },
         },
         -- Biome only runs if biome.json exists, otherwise skips to prettier
         biome = {

@@ -196,6 +196,12 @@ set -g @plugin 'niksingh710/minimal-tmux-status'  # minimal status line
 set -g @plugin 'tmux-plugins/tmux-continuum'  # autosave
 set -g @minimal-tmux-bg "#8ba4b0"
 set -g @minimal-tmux-fg "#181616"
+set -g @minimal-tmux-justify 'left'
+set -g @minimal-tmux-use-arrow 'true'
+set -g @minimal-tmux-left-arrow ''
+set -g @minimal-tmux-right-arrow ''
+set -g @minimal-tmux-status-left '#[fg=#{?client_prefix,#{@minimal-tmux-fg},#a6a69c},bg=#{?client_prefix,#{@minimal-tmux-bg},default},bold]#{@minimal-tmux-indicator-str}#[default]'
+set -g @minimal-tmux-status-right '#[fg=#332f2e,bg=default]#[fg=#c5c9c5,bg=#332f2e] #S #[fg=#332f2e,bg=default] '
 
 # Per-host identity: this file is shared by the Mac, macdragon and datadragon2,
 # so each host gets its own accent colour and a name label at the far left of
@@ -228,9 +234,10 @@ set -g @continuum-save-interval '5'
 
 # continuum autosaves from a #(...) hook in status-right, but minimal-tmux-status
 # rewrites status-right from a background job, so the hook got lost and saves
-# stopped. Put the exact same hook in minimal's extra so it always survives;
-# continuum sees it's already there and doesn't add a second one.
-set -g @minimal-tmux-status-right-extra "#($HOME/.tmux/plugins/tmux-continuum/scripts/continuum_save.sh)"
+# stopped. Keep the hook in minimal's extra and wait for continuum to initialize
+# its timestamp before running it, so autosave cannot race startup restore.
+set -g @minimal-tmux-status-right-extra "#{?@continuum-save-last-timestamp,#($HOME/.tmux/plugins/tmux-continuum/scripts/continuum_save.sh),}"
+set -g @resurrect-hook-post-save-layout 'source "$HOME/dotfiles/scripts/tmux-resurrect-guard.sh"'
 
 # Bring nvim panes back as plain `nvim` (dropping `.`/file args), so
 # auto-session restores that directory's session.
