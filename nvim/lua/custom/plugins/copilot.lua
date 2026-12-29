@@ -7,10 +7,10 @@ return {
       suggestion = {
         enabled = true,
         auto_trigger = true,
-        hide_during_completion = false, -- keep ghost text visible alongside the blink menu (<Tab> = Copilot, <C-y> = blink)
+        hide_during_completion = false, -- keep ghost text visible alongside the blink menu (<Tab> = Copilot first, <C-y> = blink; see completion.lua)
         debounce = 300, -- wait until typing pauses before requesting ghost text
         keymap = {
-          accept = "<Tab>",
+          accept = false, -- <Tab> is handled in blink's keymap (completion.lua)
           accept_word = "<C-l>", -- mirrors your old accept_line roughly
           accept_line = "<A-l>",
           next = "<A-]>",

@@ -12,6 +12,21 @@ return {
       end,
       keymap = {
         preset = "default",
+        -- Copilot ghost text first, then highlighted menu item, then snippet
+        -- jump, then a literal tab. <C-y> still accepts the menu item directly.
+        ["<Tab>"] = {
+          function(cmp)
+            local ok, suggestion = pcall(require, "copilot.suggestion")
+            if ok and suggestion.is_visible() then
+              cmp.hide()
+              suggestion.accept()
+              return true
+            end
+          end,
+          "select_and_accept",
+          "snippet_forward",
+          "fallback",
+        },
       },
       appearance = {
         nerd_font_variant = "mono",
