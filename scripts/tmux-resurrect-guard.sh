@@ -4,6 +4,13 @@ if ! show_output && [[ -s "$last" ]]; then
     protect_backup=1
 fi
 
+# Don't save sidekick.nvim's own sessions ("claude <hex>", "codex <hex>").
+# Restored, they are bare shells, and sidekick's `tmux new -A` then attaches to
+# them instead of starting the CLI with its env (e.g. no alternate screen).
+awk -F '\t' '!(($1 == "pane" || $1 == "window" || $1 == "grouped_session") &&
+    $2 ~ /^(claude|codex) [0-9a-f]+$/)' "$candidate" > "$candidate.tmp" &&
+    mv -f -- "$candidate.tmp" "$candidate"
+
 if awk -F '\t' -v home="$HOME" -v protect_backup="$protect_backup" '
     $1 == "pane" {
         panes++

@@ -176,6 +176,9 @@ tmux_conf_urlscan_options="--compact --dedupe"
 
 # User prefs
 set -g mouse on
+# Long scrollback (e.g. Claude Code chats in sidekick). Only applies to panes
+# created after this is set; lines are allocated as used, not up front.
+set -g history-limit 50000
 set -g status-keys vi
 set -g mode-keys vi
 # set -g status-position top   # uncomment if you like status on top
