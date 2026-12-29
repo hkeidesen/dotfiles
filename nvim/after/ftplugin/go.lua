@@ -12,6 +12,12 @@ vim.api.nvim_buf_create_user_command(buf, "GoImports", function()
   format("goimports")
 end, { desc = "Organize Go imports" })
 
+-- Manual only: save follows the project's own formatter, so a gofumpt pass
+-- never sneaks into teammates' files.
+vim.api.nvim_buf_create_user_command(buf, "GoFumpt", function()
+  format("gofumpt")
+end, { desc = "Format with gofumpt" })
+
 local function lint(opts)
   local file = vim.api.nvim_buf_get_name(buf)
   if vim.bo[buf].modified or vim.fn.filereadable(file) == 0 then
@@ -85,4 +91,4 @@ vim.api.nvim_buf_create_user_command(buf, "Go", function(opts)
 end, { nargs = "+", desc = "Run a Go command from this file's directory" })
 
 vim.b[buf].undo_ftplugin = (vim.b[buf].undo_ftplugin or "")
-  .. " | delcommand -buffer GoLines | delcommand -buffer GoImports | delcommand -buffer GoLint | delcommand -buffer Go"
+  .. " | delcommand -buffer GoLines | delcommand -buffer GoImports | delcommand -buffer GoFumpt | delcommand -buffer GoLint | delcommand -buffer Go"
