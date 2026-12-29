@@ -50,3 +50,18 @@ if [ "$(uname)" = Darwin ]; then
   link broot .config/broot
   link config/atuin .config/atuin
 fi
+
+# ── Linux dev machines (opt-in: setup-dev-linux.sh) ───────────────────
+if [ "$(uname)" = Linux ] && [ "${1:-}" = --dev ]; then
+  link zshrc .zshrc
+  link starship.toml .config/starship.toml
+  link broot/conf.hjson .config/broot/conf.hjson
+  link broot/verbs.hjson .config/broot/verbs.hjson
+  link broot/skins .config/broot/skins
+
+  # Copied, not linked: these tools rewrite their own config, and a dirty repo
+  # stops sync-linux-dotfiles.sh. gh also keeps login tokens in its directory.
+  mkdir -p "$HOME/.config/btop" "$HOME/.config/gh"
+  [ -e "$HOME/.config/btop/btop.conf" ] || cp "$DOTFILES/btop/btop.conf" "$HOME/.config/btop/"
+  [ -e "$HOME/.config/gh/config.yml" ] || cp "$DOTFILES/gh/config.yml" "$HOME/.config/gh/"
+fi

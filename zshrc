@@ -8,12 +8,22 @@
 # ------------------------------------------------------------------------------
 # 1) PATH setup
 # ------------------------------------------------------------------------------
-export PATH="/opt/homebrew/bin:$PATH"
-export PATH="/opt/homebrew/opt/python@3.13/libexec/bin:$PATH"
+# Shared with the Linux dev machines (setup-dev-linux.sh); OS differences are
+# guarded with $OSTYPE.
+if [[ $OSTYPE == darwin* ]]; then
+  export PATH="/opt/homebrew/bin:$PATH"
+  export PATH="/opt/homebrew/opt/python@3.13/libexec/bin:$PATH"
+else
+  [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv zsh)"
+  export PATH="/home/linuxbrew/.linuxbrew/opt/python@3.13/libexec/bin:$PATH"
+  export PATH="$HOME/.local/bin:$PATH"
+fi
 export PATH="$PATH:/usr/local/go/bin"
 export PATH="$HOME/go/bin:$PATH"
-export PATH="/Applications/Espanso.app/Contents/MacOS:$PATH"
-export PATH="$PATH:/Users/hans-kristian.norum/.local/bin"
+if [[ $OSTYPE == darwin* ]]; then
+  export PATH="/Applications/Espanso.app/Contents/MacOS:$PATH"
+  export PATH="$PATH:/Users/hans-kristian.norum/.local/bin"
+fi
 export PATH="$HOME/dotfiles/scripts:$PATH"
 
 # Sensible locale
@@ -24,7 +34,7 @@ export LANG=en_US.UTF-8
 export GPG_TTY="$(tty)"
 
 # Docker (Colima)
-export CTOP_DOCKER_SOCKET="unix://$HOME/.colima/default/docker.sock"
+[[ $OSTYPE == darwin* ]] && export CTOP_DOCKER_SOCKET="unix://$HOME/.colima/default/docker.sock"
 # Testcontainers ignores Docker contexts; the host comes from ~/.testcontainers.properties
 # (colima x86, since SQL Server has no arm64 image). Ryuk mounts the socket from inside
 # the VM, where it lives at the standard path, not the macOS one.
@@ -35,12 +45,18 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 # username, that overflows macOS's 104-byte sockaddr_un limit and breaks
 # things that create Unix sockets there, e.g. fzf-lua's RPC server
 # ("serverstart(): invalid argument"). Point it at a short path instead.
-export XDG_RUNTIME_DIR="/tmp/xdg-runtime-$UID"
-mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+# On Linux systemd sets it, and `systemctl --user` breaks if it is changed.
+if [[ $OSTYPE == darwin* ]]; then
+  export XDG_RUNTIME_DIR="/tmp/xdg-runtime-$UID"
+  mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+fi
 
 # ------------------------------------------------------------------------------
 # 2) Anthropic API key (lazy — only loaded when needed)
 # ------------------------------------------------------------------------------
+# Keys live in the macOS keychain. Elsewhere, skip: exporting them empty would
+# be worse than leaving them unset.
+if [[ $OSTYPE == darwin* ]]; then
 anthropic_api_key() {
   if [[ -z "$ANTHROPIC_API_KEY" ]]; then
     export ANTHROPIC_API_KEY="$(security find-generic-password -a "$USER" -s "anthropic_api_key" -w 2>/dev/null)"
@@ -70,6 +86,7 @@ add-zsh-hook preexec _maybe_load_api_key
 
 # Motion key: loaded eagerly at shell startup (always present in the env)
 motion_api_key
+fi
 
 source "$HOME/dotfiles/scripts/gh-auth.zsh"
 
@@ -130,7 +147,11 @@ unset __nvm_bins
 
 # pnpm global bin dir (pnpm installed via Homebrew, not the standalone
 # installer, so `pnpm setup` doesn't work — set this manually instead)
-export PNPM_HOME="$HOME/Library/pnpm"
+if [[ $OSTYPE == darwin* ]]; then
+  export PNPM_HOME="$HOME/Library/pnpm"
+else
+  export PNPM_HOME="$HOME/.local/share/pnpm"
+fi
 export PATH="$PNPM_HOME/bin:$PATH"
 
 # ------------------------------------------------------------------------------
@@ -277,7 +298,7 @@ dotsync() {
   done
 }
 
-alias timeout="gtimeout"
+command -v gtimeout >/dev/null 2>&1 && alias timeout="gtimeout"
 
 # ------------------------------------------------------------------------------
 # 13) Functions
@@ -329,7 +350,7 @@ _auto_track_dotfiles() {
 # ------------------------------------------------------------------------------
 # zprof
 
-source /Users/hans-kristian.norum/.config/broot/launcher/bash/br
+[[ $OSTYPE == darwin* ]] && source /Users/hans-kristian.norum/.config/broot/launcher/bash/br
 
 # sentry
-fpath=("/Users/hans-kristian.norum/.local/share/zsh/site-functions" $fpath); if [[ -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi
+[[ $OSTYPE == darwin* ]] && fpath=("/Users/hans-kristian.norum/.local/share/zsh/site-functions" $fpath); if [[ $OSTYPE == darwin* && -o interactive ]]; then if ! (( $+functions[compdef] )); then autoload -Uz compinit; compinit; fi; autoload -Uz _sentry; compdef _sentry sentry; fi
