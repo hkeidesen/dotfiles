@@ -174,12 +174,14 @@ return {
           "github:Crashdummyy/mason-registry",
         },
       })
+      -- After mason.setup, which puts mason/bin on PATH.
+      local installable = require("custom.mason_tools").installable
       require("mason-lspconfig").setup({
-        ensure_installed = servers,
+        ensure_installed = installable(servers),
         automatic_enable = true,
       })
       require("mason-tool-installer").setup({
-        ensure_installed = vim.list_extend(vim.deepcopy(servers), {
+        ensure_installed = installable(vim.list_extend(vim.deepcopy(servers), {
           "prettier",
           "sql-formatter",
           "biome",
@@ -188,7 +190,7 @@ return {
           -- csharpier is the formatter (wired up in formattig.lua).
           "roslyn",
           "csharpier",
-        }),
+        })),
       })
 
       local capabilities = vim.lsp.protocol.make_client_capabilities()

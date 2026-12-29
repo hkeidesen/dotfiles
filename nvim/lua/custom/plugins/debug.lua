@@ -76,14 +76,13 @@ return {
     vim.fn.sign_define('DapBreakpointRejected', { text = '○', texthl = 'DapBreakpoint' })
     vim.fn.sign_define('DapStopped', { text = '▶', texthl = 'DapStopped', linehl = 'DapStopped' })
 
+    local dap_tools = require('custom.mason_tools').installable { 'delve' }
     require('mason-nvim-dap').setup {
-      automatic_installation = true,
+      automatic_installation = #dap_tools > 0,
       handlers = {
         delve = function() end,
       },
-      ensure_installed = {
-        'delve',
-      },
+      ensure_installed = dap_tools,
     }
 
     dapui.setup {
