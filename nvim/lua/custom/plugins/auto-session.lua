@@ -1,5 +1,6 @@
 -- Per-directory sessions: plain `nvim` restores where you left off in this
--- directory. `nvim .` or `nvim <file>` starts fresh and doesn't overwrite it.
+-- directory. `nvim .` starts fresh but still saves, so the next plain `nvim`
+-- gets that work back. `nvim <file>` starts fresh and doesn't overwrite it.
 return {
   "rmagatti/auto-session",
   lazy = false,
@@ -9,7 +10,13 @@ return {
     vim.o.sessionoptions = "buffers,curdir,folds,help,tabpages,winsize,winpos,localoptions"
   end,
   opts = {
-    args_allow_single_directory = false, -- `nvim .` skips restore/save
+    args_allow_single_directory = false, -- `nvim .` skips restore...
+    -- ...but still saves (only for a single directory arg, not `nvim <file>`)
+    args_allow_files_auto_save = function()
+      local argv = vim.fn.argv()
+      -- oil turns the `.` arg into oil:///abs/path/
+      return #argv == 1 and vim.fn.isdirectory((argv[1]:gsub("^oil://", ""))) == 1
+    end,
   },
   config = function(_, opts)
     local auto_session = require("auto-session")
